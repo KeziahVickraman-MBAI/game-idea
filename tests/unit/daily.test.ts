@@ -44,6 +44,16 @@ describe('dailyKey', () => {
   it.each([['Phone', 'phone'], ['my phones', 'phone'], ['red shoes', 'red shoe'], ['Cell Phone', 'phone'], ['boxes', 'box'], ['parties', 'party'], ['bus', 'bus'], ['glass', 'glass']])(
     '%j counts as %j', (raw, key) => expect(dailyKey(match, raw)?.key).toBe(key),
   );
+  it.each([
+    'pizza pizzas', 'potato potatoes', 'tomato tomatoes', 'banana bananas', 'camera cameras', 'sofa sofas', 'taxi taxis', 'menu menus', 'bus buses', 'movie movies',
+    'selfie selfies', 'excuse excuses', 'house houses', 'shoe shoes', 'box boxes', 'party parties', 'hero heroes', 'pie pies', 'virus viruses', 'key keys', 'glass glasses',
+  ])('counts both of %j together', (pair) => {
+    const [one, many] = pair.split(' ') as [string, string];
+    expect(dailyKey(match, many)!.key).toBe(dailyKey(match, one)!.key);
+  });
+  it('keeps different words apart', () => {
+    for (const [a, b] of [['car', 'care'], ['win', 'wine'], ['tap', 'tape'], ['bus', 'bush'], ['hat', 'hate']] as const) expect(dailyKey(match, a)!.key).not.toBe(dailyKey(match, b)!.key);
+  });
   it('keeps the wording people used for display', () => expect(dailyKey(match, 'Scissors')).toEqual({ key: 'scissor', variant: 'scissors', valid: true }));
   it('uses the accepted answer for Hide and marks the rest invalid', () => {
     expect(dailyKey(hide, 'Castle')).toEqual({ key: 'rook', variant: 'rook', valid: true });
@@ -87,7 +97,7 @@ describe('words', () => {
   it('catches disguises that only show in the raw text, joined words and look-alike letters', () => {
     for (const bad of ['sh!t', 'f@ggot', 'n!gger', 'f*ck', 'sh*t', 'f**k', 'f ck', 'fuckyou', 'whatthefuck', 'kill yourself', 'go hang yourself', 'kys', 'fu\u0441k', 'n gger'])
       expect(isClean(bad), bad).toBe(false);
-    for (const ok of ['rock climbing', 'my ex', 'be yourself', 'wi-fi', "i'm fine", 'café', 'телефон', 'snigger', 'niger', 'a duck', 'the o.c.', 'push it', 'sh', 'kill time', 'mr bean'])
+    for (const ok of ['spicy food', 'spicy wings', 'spiced rum', 'cumin', 'door knob', 'cocky people', 'rock climbing', 'my ex', 'be yourself', 'wi-fi', "i'm fine", 'café', 'телефон', 'snigger', 'niger', 'a duck', 'the o.c.', 'push it', 'sh', 'kill time', 'mr bean'])
       expect(isClean(ok), ok).toBe(true);
   });
 });

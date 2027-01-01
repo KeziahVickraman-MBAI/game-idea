@@ -49,3 +49,31 @@ Critical: none. High: none reported. I raised S1 and S2 together to **high**, be
 | U3 | low | Q in a room code touched the address; paused clock showed 0; a game ended early offered an empty result | fixed |
 
 **Is the reveal fun?** Watched frame by frame at real speed. Hide is the strongest: a card says Safe until its twin flips and both smash. Bluff builds well with guesses, "It was…", then the face. Match was the weakest, because the biggest group landed with a silent pause. It now gets a drumroll while the last cards shake. Only people in a room can say if it makes them shout.
+
+## Round 2
+
+How: one fresh reviewer who wrote their list before seeing this file, using 3,000 random games and their own probes. I played real-time games with 3, 5 and 8 players in WebKit, looked at every site page again, timed a silent host (new host after 13 to 15s), and measured loading on a throttled phone: under 0.9s, layout shift 0.003 or less, 58 to 71 KB.
+
+Critical: none. **High: one, caused by my round 1 fix.** So a third round was needed.
+
+| # | Severity | Finding | Result |
+| --- | --- | --- | --- |
+| R1 | high | One disguised word sent with "phone" hid "phone" from every results and archive page | fixed, tested |
+| R2 | medium | The same list kept one person's wording forever | fixed with R1 |
+| R3 | medium | A host sharing the link from another app lost the room to the first friend in | fixed, tested: decision 47 |
+| R4 | medium | One delayed message made a phone's clock slow, and a typed answer arrived too late | fixed, browser test |
+| R5 | medium | The daily split pizza and pizzas, and other plurals | fixed, tested |
+| R6 | medium | The word filter hid "spicy wings", "cumin" and "door knob" | fixed, tested |
+| R7 | medium | A refresh in the half second when a round starts cost the round | fixed, tested: decision 48 |
+| R8 | medium | After a pause, the answer box had lost focus and controls behind it stayed reachable | fixed, browser test |
+| R9 | low | "You left" could turn back into the join form | fixed, browser test |
+| R10 | low | A daily that counted just before midnight could say it hadn't | fixed, tested |
+| R11 | low | A seat token could expire before its room | fixed |
+| R12 | low | The privacy page left out unsent daily answers kept on the device | fixed |
+| R13 | low | Leave did nothing without a signal | fixed |
+| R14 | low | Pressing Leave dropped keyboard focus | fixed, browser test |
+| R15 | low | The archive list stopped at 400 days | raised to 10 years |
+| R16 | low | Countdowns could run long after a phone slept | fixed |
+| R17 | low | The same report could be stored many times | fixed, tested |
+| R18 | low | With two equally big groups, only one got the winning look | fixed |
+| R19 | low | 8 players at 360x640: "3 got away with it" was below the fold | fixed, browser test |

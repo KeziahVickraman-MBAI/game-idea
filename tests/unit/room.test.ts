@@ -471,3 +471,43 @@ describe('a phone that fell silent', () => {
     expect(s.state.hostId).toBe('p1');
   });
 });
+
+describe('a host who steps out to share the link', () => {
+  it('gets the lobby back on return, unless they left for good or the game began', () => {
+    const s = new Sim(1);
+    s.drop('p0');
+    s.wait(15_000);
+    s.join('p1');
+    expect(s.state.hostId).toBe('p1');
+    s.connect('p0');
+    expect(s.state.hostId).toBe('p0');
+
+    const t = new Sim(4);
+    t.drop('p0');
+    t.wait(10_000);
+    t.start();
+    t.connect('p0');
+    expect(t.state.hostId).toBe('p1');
+  });
+});
+
+describe('a refresh just as a round starts', () => {
+  const atScores = () => { const s = new Sim(4); s.start(); s.playToReveal(); s.next(); return s; };
+  it('does not cost the round', () => {
+    const s = atScores();
+    s.wait(4800);
+    s.drop('p2');
+    s.wait(300);
+    expect(s.phase).toBe('modeCard');
+    s.connect('p2');
+    s.toAnswering();
+    expect(s.answer('p2', 'pluto')).toBeUndefined();
+  });
+  it('still leaves out someone who has been gone a while', () => {
+    const s = atScores();
+    s.wait(0);
+    s.drop('p2');
+    s.wait(5000);
+    expect(s.round.participants).not.toContain('p2');
+  });
+});

@@ -22,6 +22,11 @@ export const seats = {
   set(code: string, token: string): void {
     store.set(SEAT + code, `${token}|${Date.now()}`);
   },
+  /** Keeps the token as long as the room, whose day also starts again with each use. */
+  touch(code: string): void {
+    const token = seats.get(code);
+    if (token) seats.set(code, token);
+  },
   clear(code: string): void {
     store.remove(SEAT + code);
   },

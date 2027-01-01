@@ -73,6 +73,9 @@ export interface RoomState {
   rounds: Round[];
   usedPrompts: string[];
   /** What this room has already been counted for, so each happens once. */
+  /** Who opened the room, and whether they stepped out before there were enough people to play. */
+  founderId: string | null;
+  founderAway: boolean;
   counted: { opened?: true; finished?: true; replayed?: true };
   /** When the last game ran its full course. Null if it was cut short. */
   completedAt: number | null;
@@ -98,7 +101,7 @@ export interface Reduced { state: RoomState; changed: boolean; metrics: string[]
 export function createRoom(code: string, now: number): RoomState {
   return {
     code, lastActivity: now, phase: 'lobby', startedAt: now, endsAt: null, paused: null,
-    hostId: null, players: [], rounds: [], usedPrompts: [], counted: {}, completedAt: null,
+    hostId: null, players: [], rounds: [], usedPrompts: [], founderId: null, founderAway: false, counted: {}, completedAt: null,
   };
 }
 
@@ -131,10 +134,14 @@ function apply(s: RoomState, event: RoomEvent, ctx: Context, metrics: string[]):
       const p = byId(s, event.id);
       if (!p || p.left) return 'invalid';
       if (!p.connected) Object.assign(p, { connected: true, connectedSince: ctx.now });
+      // Most likely back from sharing the link, so the lobby is theirs again.
+      if (s.phase === 'lobby' && s.founderId === p.id && s.founderAway) s.hostId = p.id;
+      if (s.founderId === p.id) s.founderAway = false;
       return;
     }
     case 'disconnect': {
       const p = byId(s, event.id);
+      if (p?.connected && p.id === s.founderId) s.founderAway = s.phase === 'lobby' && online(s).length <= MIN_PLAYERS;
       if (p?.connected) Object.assign(p, { connected: false, disconnectedAt: Math.min(event.at ?? ctx.now, ctx.now) });
       return;
     }
@@ -155,6 +162,7 @@ function join(s: RoomState, e: RoomEvent & { type: 'join' }, ctx: Context, metri
   const taken = new Set(seated().map((p) => p.seat));
   const seat = Array.from({ length: MAX_PLAYERS }, (_, i) => i).find((i) => !taken.has(i))!;
   if (!s.counted.opened && e.returning) metrics.push('guests_who_hosted');
+  if (!s.counted.opened) s.founderId = e.id;
   s.counted.opened = true;
   s.players.push({
     id: e.id, token: e.token, name: uniqueName(name, s.players.map((p) => p.name)), seat,
@@ -170,6 +178,7 @@ function remove(s: RoomState, p: Player) {
   } else {
     s.players = s.players.filter((x) => x !== p);
   }
+  if (s.founderId === p.id) s.founderId = null;
   if (s.hostId === p.id) s.hostId = longestConnected(s)?.id ?? null;
 }
 
@@ -378,10 +387,11 @@ function score(r: Round): RoundSummary {
   return scoreBluff(r.participants, r.answers, r.circle, r.guesses, times);
 }
 
+/** Deals in everyone here, plus anyone who dropped moments ago: a refresh should not cost a round. */
 function beginRound(s: RoomState, ctx: Context) {
   const index = s.rounds.length;
   const mode = ROUND_MODES[index]!;
-  const participants = shuffle(online(s).map((p) => p.id), ctx.rng);
+  const participants = shuffle(s.players.filter((p) => !p.left && (p.connected || ctx.now - p.disconnectedAt < ctx.durations.blink)).map((p) => p.id), ctx.rng);
   const prompt = choosePrompt(s, mode, participants.length, ctx);
   s.usedPrompts.push(prompt.id);
   s.rounds.push({

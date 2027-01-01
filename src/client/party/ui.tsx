@@ -33,7 +33,11 @@ export function MuteButton() {
 
 export function TopBar({ view, net }: Screen) {
   const r = view.round;
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<boolean | null>(null);
+  const stay = useRef<HTMLButtonElement>(null);
+  const leave = useRef<HTMLButtonElement>(null);
+  // One button replaces the other, so focus moves with them. Null is before anyone has asked.
+  useEffect(() => { if (asking !== null) (asking ? stay : leave).current?.focus(); }, [asking]);
   return (
     <header class="topbar">
       <p class="room-code"><span class="sr-only">Room </span>{view.code}</p>
@@ -47,10 +51,10 @@ export function TopBar({ view, net }: Screen) {
         {asking ? (
           <span class="leave-ask">
             <button type="button" class="small-button" onClick={() => net.send({ type: 'leave' })}>Leave</button>
-            <button type="button" class="small-button" onClick={() => setAsking(false)}>Stay</button>
+            <button type="button" class="small-button" ref={stay} onClick={() => setAsking(false)}>Stay</button>
           </span>
         ) : (
-          <button type="button" class="icon-button" aria-label="Leave the room" onClick={() => setAsking(true)}>
+          <button type="button" class="icon-button" ref={leave} aria-label="Leave the room" onClick={() => setAsking(true)}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         )}

@@ -35,8 +35,9 @@ export function Answer({ view, net }: Screen) {
   useEffect(() => {
     // As a property this is a boolean, where the string "off" means on. The attribute is unambiguous.
     box.current?.setAttribute('autocorrect', 'off');
-    box.current?.focus({ preventScroll: true });
   }, []);
+  // On arrival, and again when a pause ends, since a disabled box loses focus.
+  useEffect(() => { if (!view.paused) box.current?.focus({ preventScroll: true }); }, [view.paused]);
 
   // Time's up sends whatever is in the box. The server allows a second for it to arrive.
   const latest = useRef({ text, saved });

@@ -16,6 +16,8 @@ const ANYWHERE = new RegExp(rot13('shpx|(?<!f)avttre|snttbg|zbgureshpx'));
 const PHRASES = new RegExp(rot13('\\o(?:xvyy|unat) (?:lbhefrys|hefrys|zlfrys)\\o'));
 /** A word with its first vowel knocked out, as "x*y" becomes once symbols are gone. */
 const GAPPED = new RegExp(`\\b(?:${LIST.filter((w) => w.length > 3 && /^[^aeiou]+[aeiou]/.test(w)).map((w) => w.replace(/[aeiou]/, ' ')).join('|')})\\b`);
+/** Everyday words the endings above would catch. */
+const FINE = /^(?:spic(?:y|ed|er|ing)|cumin|knobs?|cock(?:y|er|ed)|prick(?:ed|ing))$/;
 const LOOKALIKES: Record<string, string> = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b' };
 
 /**
@@ -33,6 +35,7 @@ export function isClean(raw: string): boolean {
   // "f u c k" reads as one word.
   const words = text.replace(/\b(?:\S ){2,}\S\b/g, (m) => m.replaceAll(' ', '')).split(' ');
   return !words.some((word) => {
+    if (FINE.test(word)) return false;
     if (/^(?:https?|www)$/.test(word)) return true;
     const plain = word.replace(/[0134578]/g, (d) => LOOKALIKES[d]!);
     const forms = [word, plain, plain.replace(/(.)\1{2,}/g, '$1')];

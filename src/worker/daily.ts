@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { cleanText, MAX_ANSWER, textLength } from '../shared/clean';
 import {
-  addDays, dailyKey, dayOf, KEEP_LINK_DAYS, MIN_CROWD, MIN_PUBLIC, nextMidnight, promptsFor, type PastAnswer,
+  addDays, dailyKey, dayOf, isDay, KEEP_LINK_DAYS, MIN_CROWD, MIN_PUBLIC, nextMidnight, promptsFor, type PastAnswer,
 } from '../shared/daily';
 import { BANK, type Prompt } from '../shared/prompts';
 import { isClean } from '../shared/wordfilter';
@@ -11,6 +11,8 @@ import { allowed } from './limits';
 import { count } from './metrics';
 
 const COOKIE = 'player';
+/** Marks wordings that failed the filter as typed. Stars never survive normalising, so nobody can type one. */
+const SHADY = '*';
 
 /** The random id in this browser's cookie, if it is one we could have made. */
 export function playerOf(request: Request): string | null {
@@ -92,18 +94,26 @@ export async function postDaily(request: Request, env: Env, ctx: ExecutionContex
   if (!parsed.success) return json({ error: 'invalid' }, 400);
   const now = clock(env, request);
   const today = dayOf(now);
-  if (parsed.output.day !== today) return json({ error: 'closed' }, 409);
+  const sender = playerOf(request);
+  if (parsed.output.day !== today) {
+    // A reply lost at midnight: the answers did count, so say so.
+    if (isDay(parsed.output.day) && (await hasPlayed(env, parsed.output.day, sender))) return json({ ok: true, day: parsed.output.day });
+    return json({ error: 'closed' }, 409);
+  }
 
   const day = await openDay(env, today);
   const answers = day.prompts.flatMap((prompt, i) => {
     const text = cleanText(parsed.output.answers[i]!);
     const key = dailyKey(prompt, text);
-    return key ? [{ prompt: prompt.id, mode: prompt.mode, text, ...key }] : [];
+    if (!key) return [];
+    // Checked as typed: once symbols are stripped, a disguised slur looks harmless. Those are
+    // counted apart, under a key no honest answer can have, so they can't taint or hide one.
+    const shady = prompt.mode === 'match' && !isClean(text);
+    return [{ prompt: prompt.id, text, ...key, key: shady ? SHADY + key.key : key.key }];
   });
   if (!answers.length) return json({ error: 'empty' }, 400);
 
-  const known = playerOf(request);
-  const player = known ?? newPlayer();
+  const player = sender ?? newPlayer();
   const db = env.DB;
   try {
     await db.batch([
@@ -117,12 +127,10 @@ export async function postDaily(request: Request, env: Env, ctx: ExecutionContex
           .bind(today, a.prompt),
         db.prepare('INSERT INTO daily_tally (day, prompt, key, variant, valid, count) VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT (day, prompt, key, variant) DO UPDATE SET count = count + 1')
           .bind(today, a.prompt, a.key, a.variant, a.valid ? 1 : 0),
-        // Checked as typed: once symbols are stripped, a disguised slur looks harmless. The rest is caught when shown.
-        ...(a.mode === 'match' && !isClean(a.text) && isClean(a.variant) ? [db.prepare('INSERT OR IGNORE INTO hidden_answer (key) VALUES (?)').bind(a.variant)] : []),
       ]),
     ]);
     ctx.waitUntil((async () => {
-      const back = known !== null && (await hasPlayed(env, addDays(today, -1), player));
+      const back = sender !== null && (await hasPlayed(env, addDays(today, -1), player));
       await count(env, back ? ['daily_played', 'daily_returned'] : ['daily_played'], now);
     })());
   } catch (e) {
@@ -164,7 +172,7 @@ export async function resultsFor(env: Env, day: Day, player: string | null): Pro
       prompt,
       answers,
       popular: answers < MIN_CROWD ? [] : tallies.results
-        .filter((t) => t.prompt === prompt.id && !secret.has(t.key) && !secret.has(t.variant) && isClean(t.key) && isClean(t.variant))
+        .filter((t) => t.prompt === prompt.id && !t.key.startsWith(SHADY) && !secret.has(t.key) && !secret.has(t.variant) && isClean(t.variant))
         .slice(0, 6).map((t) => ({ key: t.key, label: t.variant, count: t.n })),
       mine: own ? { text: own.text, valid: own.valid === 1, same: own.same } : null,
     };
@@ -187,7 +195,7 @@ export async function historyOf(env: Env, player: string): Promise<PastAnswer[]>
 /** Closed days that someone played, newest first. */
 export async function closedDays(env: Env, today: string): Promise<{ day: string; players: number; full: boolean }[]> {
   const rows = await env.DB.prepare(`SELECT day, players, (SELECT COUNT(*) FROM daily_total t WHERE t.day = d.day AND t.answers >= ${MIN_CROWD}) AS ready
-    FROM daily_day d WHERE day < ? AND players > 0 ORDER BY day DESC LIMIT 400`)
+    FROM daily_day d WHERE day < ? AND players > 0 ORDER BY day DESC LIMIT 3650`)
     .bind(today).all<{ day: string; players: number; ready: number }>();
   return rows.results.map((r) => ({ day: r.day, players: r.players, full: r.ready === 5 }));
 }

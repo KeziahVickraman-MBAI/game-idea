@@ -215,13 +215,23 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function Paused({ view, net }: Screen) {
   const here = view.players.filter((p) => p.connected && !p.left).length;
+  const overlay = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  // Everything behind is out of reach until the game resumes.
+  useEffect(() => {
+    const behind = [...overlay.current!.parentElement!.children].filter((e): e is HTMLElement => e instanceof HTMLElement && e !== overlay.current);
+    for (const e of behind) e.inert = true;
+    card.current?.focus({ preventScroll: true });
+    return () => { for (const e of behind) e.inert = false; };
+  }, []);
   return (
-    <div class="overlay" role="alertdialog" aria-labelledby="paused-title">
-      <div class="overlay-card">
+    <div class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="paused-title" aria-describedby="paused-why" ref={overlay}>
+      <div class="overlay-card" ref={card} tabIndex={-1}>
         <h2 id="paused-title">Paused</h2>
-        <p>{MIN - here} more {MIN - here === 1 ? 'player' : 'players'} needed. The game carries on as soon as someone is back.</p>
+        <p id="paused-why">{MIN - here} more {MIN - here === 1 ? 'player' : 'players'} needed. The game carries on as soon as someone is back.</p>
         <p class="how">Anyone can join with code <strong>{view.code}</strong></p>
         {isHost(view) && <button type="button" class="button second" onClick={() => net.send({ type: 'end' })}>End the game here</button>}
+        <button type="button" class="link plain" onClick={() => net.send({ type: 'leave' })}>Leave the room</button>
       </div>
     </div>
   );

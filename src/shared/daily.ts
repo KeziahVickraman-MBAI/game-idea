@@ -34,11 +34,19 @@ export function promptsFor(day: string, bank: PromptBank): Prompt[] {
   return [m(0), h(0), m(1), h(1), m(2)];
 }
 
-function foldPlural(word: string): string {
-  if (word.length < 4 || !/[^suia]s$|[aeiou]es$|ies$/.test(word)) return word;
-  if (/[^aeiou]ies$/.test(word) && word.length > 4) return `${word.slice(0, -3)}y`;
-  if (/(?:x|ch|sh|ss|zz)es$/.test(word)) return word.slice(0, -2);
-  return word.slice(0, -1);
+/**
+ * Gives a word and its plural the same key. The key is never shown, so it only has to be
+ * consistent: "excuse" and "excuses" both become "excus".
+ */
+function foldPlural(w: string): string {
+  if (w.length < 4) return w;
+  if (/(?:menu|guru|emu|tutu|haiku|tofu)s$/.test(w)) return w.slice(0, -1);
+  if (w.length > 4 && /[^aeiou]ies?$/.test(w)) return w.replace(/ies?$/, 'y');
+  if (/(?:x|ch|sh|ss|zz)es$/.test(w)) return w.slice(0, -2);
+  if (w.length > 4 && /[^aeiouh]oes$/.test(w)) return w.slice(0, -2);
+  if (/[^aeo]uses$/.test(w)) return w.slice(0, -2);
+  if (/[^aeo]use$/.test(w)) return w.slice(0, -1);
+  return /[^su]s$/.test(w) ? w.slice(0, -1) : w;
 }
 
 export interface DailyKey { key: string; variant: string; valid: boolean }

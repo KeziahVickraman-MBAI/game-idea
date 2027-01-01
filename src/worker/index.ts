@@ -81,8 +81,10 @@ async function postReport(request: Request, env: Env, url: URL): Promise<Respons
   const form = new URLSearchParams((await readText(request, 2000)) ?? '');
   const [day, prompt, answer] = ['day', 'prompt', 'answer'].map((k) => form.get(k) ?? '') as [string, string, string];
   const result = await publicPrompt(request, env, day, prompt);
-  if (!result?.popular.some((a) => a.key === answer)) return page(notFound(), url.host, { status: 400 });
-  await env.DB.prepare('INSERT INTO report (day, prompt, key, reported) VALUES (?, ?, ?, ?)').bind(day, prompt, answer, dayOf(clock(env, request))).run();
+  const reported = result?.popular.find((a) => a.key === answer);
+  if (!reported) return page(notFound(), url.host, { status: 400 });
+  await env.DB.prepare('INSERT INTO report (day, prompt, key, reported) SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM report WHERE day = ?1 AND prompt = ?2 AND key = ?3)')
+    .bind(day, prompt, reported.label, dayOf(clock(env, request))).run();
   return page(reportDone(), url.host);
 }
 

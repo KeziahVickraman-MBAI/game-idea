@@ -26,8 +26,8 @@ function readDraft(day: string): string[] {
 
 /** Counts from the time the server said was left, so a wrong clock on this device does not matter. */
 function Closes({ ms }: { ms: number }) {
-  const [end] = useState(() => performance.now() + ms);
-  const minutes = () => Math.max(0, Math.ceil((end - performance.now()) / 60_000));
+  const [end] = useState(() => Date.now() + ms);
+  const minutes = () => Math.max(0, Math.ceil((end - Date.now()) / 60_000));
   const [left, setLeft] = useState(minutes);
   useEffect(() => {
     const id = setInterval(() => setLeft(minutes()), 15_000);
@@ -67,7 +67,8 @@ function Daily({ today, reload }: { today: Today; reload: () => void }) {
       if (res.ok) {
         store.remove(DRAFT);
         // A full page load, so results never share a page with the game.
-        location.assign('/daily/results');
+        const { day } = (await res.json()) as { day?: string };
+        location.assign(day ? `/daily/results?day=${day}` : '/daily/results');
         return;
       }
       setProblem(res.status === 409 ? 'closed' : res.status === 429 ? 'slow' : 'send');

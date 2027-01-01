@@ -28,17 +28,24 @@ export function useRoom(code: string): Connection {
   });
   const socket = useRef<WebSocket | null>(null);
   const open = useRef<() => void>(() => {});
+  const finish = useRef<() => void>(() => {});
 
   useEffect(() => {
     let stopped = false;
     let tries = 0;
     let heard = 0;
+    /** Largest offset on this socket. A delayed message makes the server's clock look slow, never fast. */
+    let offset = -Infinity;
+    /** Set once the room is over for this tab, so waking up does not walk back in. */
+    let ended = false;
     let timer: number | undefined;
     const patch = (p: Partial<Connection>) => set((s) => ({ ...s, ...p }));
 
     const connect = () => {
       clearTimeout(timer);
       if (stopped) return;
+      ended = false;
+      offset = -Infinity;
       const old = socket.current;
       socket.current = null;
       old?.close();
@@ -51,14 +58,18 @@ export function useRoom(code: string): Connection {
         tries = 0;
         if (e.data === PONG) return;
         const msg = JSON.parse(e.data) as ServerMessage;
-        if (msg.type === 'view') patch({ status: 'in', online: true, view: msg.view, offset: msg.view.now - Date.now() });
-        else if (msg.type === 'welcome') seats.set(code, msg.token);
+        if (msg.type === 'view') {
+          offset = Math.max(offset, msg.view.now - Date.now());
+          patch({ status: 'in', online: true, view: msg.view, offset });
+          seats.touch(code);
+        } else if (msg.type === 'welcome') seats.set(code, msg.token);
         else if (msg.type === 'needJoin') patch({ status: 'join', online: true, joinInfo: msg, view: null });
         else patch({ error: { code: msg.error, at: Date.now() } });
       };
       ws.onclose = (e) => {
         if (socket.current !== ws || stopped) return;
         socket.current = null;
+        ended = e.code === CLOSE.gone || e.code === CLOSE.replaced || e.code === CLOSE.kicked;
         if (e.code === CLOSE.gone) return patch({ status: 'gone', online: false });
         if (e.code === CLOSE.replaced) return patch({ status: 'replaced', online: false });
         if (e.code === CLOSE.kicked) {
@@ -71,6 +82,7 @@ export function useRoom(code: string): Connection {
       };
     };
     open.current = connect;
+    finish.current = () => { ended = true; clearTimeout(timer); };
 
     const beat = setInterval(() => {
       const ws = socket.current;
@@ -83,7 +95,7 @@ export function useRoom(code: string): Connection {
     // A phone that wakes up should not wait for the next retry.
     const wake = () => {
       const ws = socket.current;
-      if (document.visibilityState !== 'visible') return;
+      if (document.visibilityState !== 'visible' || ended) return;
       if (ws?.readyState === WebSocket.OPEN) ws.send(PING);
       if (Date.now() - heard > PING_EVERY * 1.5 && (ws || timer)) connect();
     };
@@ -101,15 +113,15 @@ export function useRoom(code: string): Connection {
   }, [code]);
 
   const [send] = useState(() => (msg: ClientMessage) => {
-    if (socket.current?.readyState !== WebSocket.OPEN) return;
-    socket.current.send(JSON.stringify(msg));
-    if (msg.type === 'leave') {
-      seats.clear(code);
-      set((s) => ({ ...s, status: 'left' }));
-      const ws = socket.current;
-      socket.current = null;
-      ws.close();
-    }
+    const ws = socket.current;
+    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+    // Leaving works without a signal too: the room notices the silence by itself.
+    if (msg.type !== 'leave') return;
+    finish.current();
+    seats.clear(code);
+    set((s) => ({ ...s, status: 'left' }));
+    socket.current = null;
+    ws?.close();
   });
   return { ...state, send, retry: () => open.current() };
 }

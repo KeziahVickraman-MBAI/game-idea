@@ -109,6 +109,12 @@ describe('rollover', () => {
     expect(res.status).toBe(409);
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM daily_play').first<{ n: number }>())!.n).toBe(0);
   });
+  it('tells someone whose reply was lost at midnight that it counted', async () => {
+    await submit(1, five('phone'), LATE);
+    const again = await submit(1, five('phone'), LATE + 200, DAY);
+    expect([again.status, await again.json()]).toEqual([200, { ok: true, day: DAY }]);
+    expect((await env.DB.prepare('SELECT SUM(players) AS n FROM daily_day').first<{ n: number }>())!.n).toBe(1);
+  });
   it('calls results "so far" until the day closes, then final', async () => {
     await crowd(1, 32, () => 'phone');
     expect(await results(1)).toContain('so far');
@@ -160,8 +166,16 @@ describe('thresholds, checked on the raw page', () => {
     const html = await results(30);
     expect(html).toContain('phone');
     expect(html).not.toMatch(/sh t|f ggot/);
-    await submit(50, five('call 555 010 9999'));
-    expect(await env.DB.prepare("SELECT 1 FROM hidden_answer WHERE key LIKE '%555%'").first()).toBeNull();
+    // Only the owner writes to the list of answers hidden everywhere.
+    expect(await env.DB.prepare('SELECT 1 FROM hidden_answer').first()).toBeNull();
+  });
+  it('cannot be used to hide an honest answer', async () => {
+    await crowd(1, 31, () => 'phone');
+    for (const [i, trick] of ['phone @$$', 'a*phone', 'a $$ phone'].entries()) await submit(60 + i, five(trick));
+    expect(await results(1)).toContain('>phone<');
+    const nextDay = NOON + 24 * H;
+    await submit(70, five('phone @$$'), nextDay);
+    expect(await (await call(`/archive/${DAY}`, { now: nextDay })).text()).toContain('>phone<');
   });
   it('explains a day with enough people but too few answers on one prompt', async () => {
     for (let i = 1; i <= 32; i++) await submit(i, ['phone', 'phone', 'phone', 'phone', i <= 20 ? 'phone' : '']);
@@ -223,6 +237,7 @@ describe('reports', () => {
     expect(page).toContain('phone');
     expect((await call('/report', { player: 1, form: { day: DAY, prompt, answer: 'phone' } })).status).toBe(200);
     expect((await call('/report', { player: 1, form: { day: DAY, prompt, answer: 'nonsense' } })).status).toBe(400);
+    await call('/report', { player: 1, form: { day: DAY, prompt, answer: 'phone' } });
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM report').first<{ n: number }>())!.n).toBe(1);
   });
 });
