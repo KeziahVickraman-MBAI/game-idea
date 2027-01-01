@@ -103,7 +103,17 @@ One of my own games stalled in round 7. The cause was my test script, which took
 | T11 | low | The filter hid amounts like "$10,000" | fixed, tested |
 | T12 | low | A guest left alone in a lobby was never counted if they hosted later | fixed |
 
-The fixes after round 3 are small and covered by tests, but no fourth reviewer has read them.
+### Check of the round 3 fixes
+
+A separate reviewer read only the code changed after round 3, asking whether one person could now affect what others see. **Critical: none. High: none.** This was a check of one change, not a full round.
+
+| # | Severity | Finding | Result |
+| --- | --- | --- | --- |
+| C1 | medium | My new exemption for round amounts let some phone numbers through | fixed by narrowing it, tested |
+| C2 | low | If you hide "a team", the separate answer "team" is hidden too | open |
+| C3 | low | "can't be arsed" is never shown publicly | open, arguably right |
+| C4 | low | A first guest who arrives while the opener is away may be missed in `guests_who_hosted` | open, affects one count |
+| C5 | low | After a pause, a screen reader may say the prompt twice | open |
 
 ## Still unproven
 

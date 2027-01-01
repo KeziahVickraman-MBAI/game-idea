@@ -52,3 +52,8 @@ Made unattended. Newest at the bottom. Each one is cheap to reverse unless marke
 | 46 | Accepted, not fixed: someone who guesses a live code can join its lobby, and a removed player can rejoin. | There are 160,000 codes and a rate limit on tries. The host can remove people. |
 | 47 | The person who opened a room gets the lobby back if they stepped out while fewer than 3 others were there. | Sharing the link means leaving the browser, and the first friend to join was becoming host. With enough people to start, the spec's 10s rule stands. |
 | 48 | Someone who dropped under 5 seconds before a round starts is still dealt in. | The spec counts players connected at the start, but a badly timed refresh cost the whole round. |
+| 49 | A Hide typo that fits two accepted answers goes to the one with the same first letter, then to the one with a letter missing or extra. | "Tursday" was being read as Tuesday. It changes who crashes, so it is worth knowing. |
+| 50 | In Match, unlisted words one letter apart can chain into one group (house, horse, mouse). Accepted. | Each pair is one typo apart, which the spec allows. Known answers never chain. |
+| 51 | The daily counts a word and its plural together even when they mean different things (glass, glasses). Accepted. | The spec asks for simple plurals to be equal. |
+| 52 | Numbers of 7 or more digits are not shown publicly, unless they are round amounts like 1,000,000. | They may be phone numbers. The limit was 5 digits, which hid "$10,000". |
+| 53 | A room with anyone in it wakes every 5 seconds to look for silent phones. | That is how a dark phone loses the host role in 12 to 17s. It uses more Durable Object time than waking every 20s. |

@@ -10,7 +10,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:8787. To try it alone, open the room link in three private windows.
+Open http://localhost:8787. To try it alone you need three separate players, and two tabs of one browser count as one. Open the room link in a normal window, a private window and a second browser, such as Safari beside Chrome.
 
 ## Play on your phone over wifi
 
@@ -66,7 +66,8 @@ The full list is in DECISIONS.md.
    3. In the same file, set `SITE_ORIGIN` (like `https://yourdomain.com`) and `CONTACT_EMAIL`. The contact page has no address until you do.
    4. `npx wrangler d1 migrations apply DB --remote`
    5. `npm run build:client && npx wrangler deploy`
-   6. Attach the domain in the Cloudflare dashboard, then play one full game on it.
+   6. Watch usage in the first week. While anyone is in a room, it wakes every 5 seconds to check who is still there, and that counts towards your Durable Object usage.
+   7. Attach the domain in the Cloudflare dashboard, then play one full game on it.
 6. **Have someone qualified read the privacy policy and terms.**
 
 ### Once people are playing

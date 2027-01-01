@@ -95,7 +95,7 @@ describe('words', () => {
     for (const ok of ['phone', 'scunthorpe', 'assassin', 'class', 'cocktail', 'grape', 'shiitake', 'peacock', 'therapist', 'dickens', 'analysis', 'hello']) expect(isClean(ok), ok).toBe(true);
   });
   it('catches disguises that only show in the raw text, joined words and look-alike letters', () => {
-    for (const bad of ['bitches', 'trannies', 'pussies', 'raped', 'raping', 'whoring', 'pedophilia', 'bullshit', 'dumbass', 'cocksucker', 'call 5550109', 'sh!t', 'f@ggot', 'n!gger', 'f*ck', 'sh*t', 'f**k', 'f ck', 'fuckyou', 'whatthefuck', 'kill yourself', 'go hang yourself', 'kys', 'fu\u0441k', 'n gger'])
+    for (const bad of ['bitches', 'trannies', 'pussies', 'raped', 'raping', 'whoring', 'pedophilia', 'bullshit', 'dumbass', 'cocksucker', 'call 5550109', 'call 020 7946 0000', '555 000 1234', '1-800-000-1234', '07700 900123 or 1,000', 'sh!t', 'f@ggot', 'n!gger', 'f*ck', 'sh*t', 'f**k', 'f ck', 'fuckyou', 'whatthefuck', 'kill yourself', 'go hang yourself', 'kys', 'fu\u0441k', 'n gger'])
       expect(isClean(bad), bad).toBe(false);
     for (const ok of ['rapper', 'rapping', 'mixed spices', '$10,000', '1,000,000', 'grapes', 'ponies', 'spicy food', 'spicy wings', 'spiced rum', 'cumin', 'door knob', 'cocky people', 'rock climbing', 'my ex', 'be yourself', 'wi-fi', "i'm fine", 'café', 'телефон', 'snigger', 'niger', 'a duck', 'the o.c.', 'push it', 'sh', 'kill time', 'mr bean'])
       expect(isClean(ok), ok).toBe(true);

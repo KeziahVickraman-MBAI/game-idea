@@ -15,3 +15,6 @@
 - M1: wrote tests first, then `matching.ts` and `scoring.ts`.
 - M2: reducer and view tests first, then Durable Object shell, Worker routes, all party screens with plain styling.
 - M5: daily tests first. `x-test-now` header sets the clock, only when TEST_HOOKS is on.
+- M6: load test with 50 rooms, error counting, socket cap, security headers, axe on every screen.
+- M7: ads behind `ADS_ENABLED`, tested against a fake Google script.
+- Audit 1: two reviewers, real-time games in Chromium. Audit 2: one reviewer, WebKit games; found a high caused by an audit 1 fix. Audit 3: one reviewer, no critical or high.

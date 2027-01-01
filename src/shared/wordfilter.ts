@@ -34,7 +34,9 @@ export function isClean(raw: string): boolean {
   if (raw.split(/[^\p{L}]+/u).some((w) => /\p{Script=Latin}/u.test(w) && /[\p{Script=Cyrillic}\p{Script=Greek}]/u.test(w))) return false;
   // Look-alikes first, or punctuation stripping would eat them.
   const text = normalise(raw.replace(/[@$!]/g, (c) => ({ '@': 'a', $: 's', '!': 'i' })[c]!));
-  if (/\d{7,}/.test(text.replaceAll(' ', '')) && !/(?:^|\D)\d{1,3}(?: ?000)+(?:\D|$)/.test(text)) return false; // a phone number, but not "1,000,000"
+  // Long runs of digits may be phone numbers. Only a whole round amount, like "1,000,000", is let off.
+  const runs = text.match(/\d[\d ]*/g) ?? [];
+  if (runs.some((r) => r.replaceAll(' ', '').length >= 7 && !/^\d{1,3}(?: ?000)+$/.test(r.trim()))) return false;
   if (ANYWHERE.test(text.replace(/[0134578]/g, (d) => LOOKALIKES[d]!)) || PHRASES.test(text) || GAPPED.test(text)) return false;
   // "f u c k" reads as one word.
   const words = text.replace(/\b(?:\S ){2,}\S\b/g, (m) => m.replaceAll(' ', '')).split(' ');
