@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { parseCode } from '../../shared/code';
 import { unlockAudio } from '../lib/fx';
 import { seats } from '../lib/store';
+import { reportErrors } from '../lib/oops';
 import { trackViewport } from '../lib/viewport';
 import { Answer, Guess, ModeCard } from './play';
 import { Reveal } from './reveal';
@@ -68,6 +69,7 @@ function App({ code }: { code: string }) {
 
 const root = document.getElementById('app')!;
 const code = parseCode(location.pathname.split('/')[2] ?? '');
+reportErrors('party');
 seats.sweep();
 unlockAudio();
 trackViewport();

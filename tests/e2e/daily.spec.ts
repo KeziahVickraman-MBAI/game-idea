@@ -26,7 +26,7 @@ test('one attempt: play, see an honest cold start, and do not play twice @webkit
   await expect(page.getByText('You’re the first to answer today.')).toBeVisible();
   await expect(page.getByText('%')).toHaveCount(0);
   await expect(page.getByText('answer 3')).toBeVisible();
-  await expect(page.getByText(/New prompts in \d+h/)).toBeVisible();
+  await expect(page.getByText(/^New prompts in 1[34]h \d\dm$/)).toBeVisible();
   await page.goto('/daily');
   await expect(page).toHaveURL(/\/daily\/results$/);
   await page.getByRole('button', { name: 'Copy result' }).click();

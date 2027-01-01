@@ -7,7 +7,7 @@ import { clock, type Env } from './env';
 import { html } from './html';
 import { page, redirect, sameOrigin } from './http';
 import { allowed } from './limits';
-import { count } from './metrics';
+import { count, postError } from './metrics';
 import { about, contact, howToPlay, notFound, privacy, terms } from './pages/content';
 import { archiveDay, archiveIndex, dailyGame, dailyResults, isThin, notPlayed, reportDone, reportForm } from './pages/daily';
 import { home } from './pages/home';
@@ -57,12 +57,15 @@ async function dailyResultsPage(request: Request, env: Env, url: URL): Promise<R
   const [results, history, playedYesterday] = await Promise.all([
     resultsFor(env, day, player), closed ? [] : historyOf(env, player), closed ? false : hasPlayed(env, addDays(today, -1), player),
   ]);
-  return page(dailyResults({ day, results, history, closed, endsAt: nextMidnight(now), playedYesterday, origin: originOf(env, url) }), url.host);
+  return page(dailyResults({ day, results, history, closed, now, endsAt: nextMidnight(now), playedYesterday, origin: originOf(env, url) }), url.host);
 }
 
 /** The public results for one prompt of a day that exists. Shared by the report form and its handler. */
-async function publicPrompt(env: Env, day: string, promptId: string) {
-  const found = isDay(day) ? await findDay(env, day) : null;
+async function publicPrompt(request: Request, env: Env, day: string, promptId: string) {
+  if (!isDay(day)) return null;
+  // Today's answers are a spoiler until you have played.
+  if (day >= dayOf(clock(env, request)) && !(await hasPlayed(env, day, playerOf(request)))) return null;
+  const found = await findDay(env, day);
   const result = found && (await resultsFor(env, found, null)).find((r) => r.prompt.id === promptId);
   return result?.popular.length ? result : null;
 }
@@ -73,7 +76,7 @@ async function postReport(request: Request, env: Env, url: URL): Promise<Respons
   const body = await request.text();
   const form = new URLSearchParams(body.length > 2000 ? '' : body);
   const [day, prompt, answer] = ['day', 'prompt', 'answer'].map((k) => form.get(k) ?? '') as [string, string, string];
-  const result = await publicPrompt(env, day, prompt);
+  const result = await publicPrompt(request, env, day, prompt);
   if (!result?.popular.some((a) => a.key === answer)) return page(notFound(), url.host, { status: 400 });
   await env.DB.prepare('INSERT INTO report (day, prompt, key, reported) VALUES (?, ?, ?, ?)').bind(day, prompt, answer, dayOf(clock(env, request))).run();
   return page(reportDone(), url.host);
@@ -103,6 +106,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   if (request.method === 'POST') {
     if (path === '/rooms') return createRoom(request, env, ctx);
     if (path === '/api/daily') return postDaily(request, env, ctx);
+    if (path === '/api/oops') return postError(request, env, ctx);
     if (path === '/report') return postReport(request, env, url);
   }
   const ws = /^\/api\/rooms\/([^/]+)\/ws$/.exec(path);
@@ -139,7 +143,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
       return page(archiveIndex(await closedDays(env, today), canonical), host, { cache: BRIEFLY });
     case '/report': {
       const day = url.searchParams.get('day') ?? '';
-      const result = await publicPrompt(env, day, url.searchParams.get('prompt') ?? '');
+      const result = await publicPrompt(request, env, day, url.searchParams.get('prompt') ?? '');
       return result ? page(reportForm(day, result), host) : page(notFound(), host, { status: 404 });
     }
     case '/how-to-play': return page(howToPlay(canonical), host, { cache: ONCE_AN_HOUR });
@@ -164,6 +168,7 @@ export default {
     } catch (e) {
       // The name only. Messages can carry what a player typed.
       console.error('request failed', e instanceof Error ? e.name : 'unknown');
+      ctx.waitUntil(count(env, ['error_server']));
       return new Response('Something broke. Try again.', { status: 500 });
     }
   },

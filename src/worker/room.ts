@@ -39,11 +39,11 @@ export class Room extends DurableObject<Env> {
 
   override async fetch(): Promise<Response> {
     const { 0: client, 1: server } = new WebSocketPair();
-    if (!this.live() || this.ctx.getWebSockets().length >= MAX_SOCKETS) {
+    if (!this.live()) {
       server.accept();
-      if (this.live()) server.close(1013, 'busy');
-      else server.close(CLOSE.gone, 'gone');
+      server.close(CLOSE.gone, 'gone');
     } else {
+      this.makeSpace();
       this.ctx.acceptWebSocket(server);
       server.serializeAttachment({ playerId: null, openedAt: Date.now() } satisfies Attachment);
     }
@@ -98,6 +98,18 @@ export class Room extends DurableObject<Env> {
       await this.ctx.storage.deleteAll();
       return;
     }
+    try {
+      this.check(now);
+    } catch (e) {
+      // A throw here would end in a room with no timer. Count it and keep the clock running.
+      console.error('alarm failed', e instanceof Error ? e.name : 'unknown');
+      this.ctx.waitUntil(count(this.env, ['error_alarm']));
+      await this.ctx.storage.setAlarm(now + 5000);
+    }
+  }
+
+  /** Lets go of phones that fell silent, then moves the game on if a deadline has passed. */
+  private check(now: number): void {
     for (const ws of this.open()) {
       const heard = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
       if (now - Math.max(heard, this.attachment(ws).openedAt) < SILENT) continue;
@@ -120,6 +132,15 @@ export class Room extends DurableObject<Env> {
 
   private open(): WebSocket[] {
     return this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN);
+  }
+
+  /** At the limit, the visitor who has sat on the join form longest goes. Players never do. */
+  private makeSpace(): void {
+    const open = this.open();
+    if (open.length < MAX_SOCKETS) return;
+    const idle = open.filter((ws) => !this.attachment(ws).playerId);
+    idle.sort((a, b) => this.attachment(a).openedAt - this.attachment(b).openedAt);
+    idle[0]?.close(1013, 'busy');
   }
 
   private unseat(ws: WebSocket, code: number, reason: string): void {

@@ -43,6 +43,7 @@ export interface ResultsPage {
   results: PromptResult[];
   history: PastAnswer[];
   closed: boolean;
+  now: number;
   endsAt: number;
   playedYesterday: boolean;
   origin: string;
@@ -69,7 +70,7 @@ ${profile && html`<section class="profile"><h2>How you think: ${profile.title}</
 <div class="results-actions"><button class="button js-only" type="button" data-copy="${shareText(p.day.day, rounds, p.closed, p.origin)}">Copy result</button>
 <p class="note" role="status" data-copy-note></p>
 ${p.closed ? html`<p><a href="/daily">Play today’s daily</a></p>`
-  : html`<p data-countdown="${p.endsAt}">New prompts at 00:00 UTC.</p>
+  : html`<p data-countdown="${p.endsAt - p.now}">New prompts at 00:00 UTC.</p>
 ${p.playedYesterday && html`<p><a href="/daily/results?day=${addDays(p.day.day, -1)}">See yesterday’s final result</a></p>`}`}</div>`,
   );
 }

@@ -150,11 +150,26 @@ describe('hostile input', () => {
     for (let i = 0; i < 60; i++) phones[0]!.send({ type: 'start' });
     await phones[0]!.until(() => phones[0]!.closed === CLOSE.abuse);
   });
-  it('limits sockets per room', async () => {
-    const { code } = await room(1);
-    const all: Phone[] = [];
-    for (let i = 0; i < 24; i++) all.push(await Phone.open(code));
-    await all.at(-1)!.until(() => all.at(-1)!.closed === 1013);
+  it('drops the oldest idle visitor at the socket limit, so idlers cannot lock players out', async () => {
+    const { code, phones } = await room(2);
+    const idlers: Phone[] = [];
+    for (let i = 0; i < 30; i++) idlers.push(await Phone.open(code));
+    await idlers[0]!.until(() => idlers[0]!.closed === 1013);
+    const late = await Phone.join(code, 'Late');
+    expect(late.view!.players).toHaveLength(3);
+    const back = await Phone.open(code);
+    back.send({ type: 'hello', token: phones[1]!.token });
+    await back.until(() => back.view?.you === phones[1]!.view!.you);
+    expect(await runInDurableObject(stub(code), (_: Room, ctx) => ctx.getWebSockets().filter((w) => w.readyState === 1).length)).toBeLessThanOrEqual(24);
+  });
+  it('keeps its alarm even if a step throws', async () => {
+    const { code } = await room(3);
+    await runInDurableObject(stub(code), (instance: Room) => {
+      (instance as unknown as { state: { rounds: unknown } }).state.rounds = null;
+      (instance as unknown as { state: { phase: string } }).state.phase = 'answering';
+    });
+    await runDurableObjectAlarm(stub(code));
+    expect(await runInDurableObject(stub(code), (_: Room, ctx) => ctx.storage.getAlarm())).toBeGreaterThan(Date.now());
   });
   it('refuses other sites, missing origins, bad codes and plain requests', async () => {
     const go = (path: string, headers: Record<string, string>) => exports.default.fetch(new Request(ORIGIN + path, { headers }));

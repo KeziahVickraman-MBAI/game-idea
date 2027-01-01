@@ -5,6 +5,7 @@ import { dayLabel } from '../../shared/daily';
 import type { Mode } from '../../shared/prompts';
 import { play, unlockAudio } from '../lib/fx';
 import { store } from '../lib/store';
+import { reportErrors } from '../lib/oops';
 import { trackViewport } from '../lib/viewport';
 import { ModeArt, MODES } from '../party/art';
 import { MuteButton, Title } from '../party/ui';
@@ -133,6 +134,7 @@ function App() {
 }
 
 const root = document.getElementById('app')!;
+reportErrors('daily');
 unlockAudio();
 trackViewport();
 root.replaceChildren();

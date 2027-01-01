@@ -184,11 +184,38 @@ describe('reports', () => {
   it('records a report about a public answer only', async () => {
     await crowd(1, 31, () => 'phone');
     const prompt = (await today()).prompts[0]!.id;
-    const page = await (await call(`/report?day=${DAY}&prompt=${prompt}`)).text();
+    const page = await (await call(`/report?day=${DAY}&prompt=${prompt}`, { player: 1 })).text();
     expect(page).toContain('phone');
-    expect((await call('/report', { form: { day: DAY, prompt, answer: 'phone' } })).status).toBe(200);
-    expect((await call('/report', { form: { day: DAY, prompt, answer: 'nonsense' } })).status).toBe(400);
+    expect((await call('/report', { player: 1, form: { day: DAY, prompt, answer: 'phone' } })).status).toBe(200);
+    expect((await call('/report', { player: 1, form: { day: DAY, prompt, answer: 'nonsense' } })).status).toBe(400);
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM report').first<{ n: number }>())!.n).toBe(1);
+  });
+});
+
+describe('spoilers', () => {
+  it('shows nothing about today to someone who has not played, and opens up once the day closes', async () => {
+    await crowd(1, 31, () => 'phone');
+    const prompt = (await today()).prompts[0]!.id;
+    const path = `/report?day=${DAY}&prompt=${prompt}`;
+    for (const player of [undefined, 99]) {
+      const who = player === undefined ? {} : { player };
+      expect((await call(path, who)).status).toBe(404);
+      expect((await call('/report', { ...who, form: { day: DAY, prompt, answer: 'phone' } })).status).toBe(400);
+      expect(await (await call('/daily/results', who)).text()).not.toContain('phone');
+    }
+    expect((await call(path, { now: NOON + 24 * H })).status).toBe(200);
+  });
+});
+
+describe('error counting', () => {
+  it('counts kinds of error and never keeps what was sent', async () => {
+    const send = (body: unknown, origin = ORIGIN) => call('/api/oops', { body, origin });
+    expect((await send({ name: 'TypeError', screen: 'party' })).status).toBe(204);
+    expect((await send({ name: 'my secret answer', screen: 'party' })).status).toBe(204);
+    expect((await send({ name: 'TypeError', screen: 'party', message: 'secret' })).status).toBe(400);
+    expect((await send({ name: 'TypeError', screen: 'party' }, 'https://evil.test')).status).toBe(403);
+    const rows = await env.DB.prepare("SELECT name, count FROM metric WHERE name LIKE 'error%' ORDER BY name").all();
+    expect(rows.results).toEqual([{ name: 'error_party_Other', count: 1 }, { name: 'error_party_TypeError', count: 1 }]);
   });
 });
 

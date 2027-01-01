@@ -4,10 +4,11 @@ import { copyText } from './lib/copy';
 document.documentElement.classList.add('js');
 
 for (const el of document.querySelectorAll<HTMLElement>('[data-countdown]')) {
-  const end = Number(el.dataset.countdown);
+  // The page says how long is left, so a wrong clock on this device does not matter.
+  const end = performance.now() + Number(el.dataset.countdown);
   const two = (n: number) => String(n).padStart(2, '0');
   const tick = () => {
-    const s = Math.max(0, Math.round((end - Date.now()) / 1000));
+    const s = Math.max(0, Math.round((end - performance.now()) / 1000));
     el.textContent = s ? `New prompts in ${Math.floor(s / 3600)}h ${two(Math.floor(s / 60) % 60)}m` : 'New prompts are ready.';
   };
   tick();

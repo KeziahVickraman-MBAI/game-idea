@@ -25,7 +25,7 @@ Made unattended. Newest at the bottom. Each one is cheap to reverse unless marke
 | 19 | First person into a room is its host. | The creator lands there before the link exists for anyone else. |
 | 20 | Rate limits are per address: 10 rooms, 120 joins, 20 writes a minute. | A party or a school shares one address. |
 | 21 | Three players who all matched each other share "most in sync", and two can share the other awards. Wider ties give no award. | The strict version left many games with no awards at all. |
-| 22 | Tests use loopback only. Reaching the game from another device is **untested**: this Mac accepts the connection but `workerd` never gets it, while Node and Python do. `workerd` is missing from the firewall's app list, so the likely cause is a macOS prompt waiting for a click. | The firewall is your setting, so it was not changed or worked around. |
+| 22 | Tests use loopback only. Reaching the game from another device is **untested**: this Mac accepts the connection but `workerd` never gets it, while Node and Python do. `workerd` is missing from the firewall's app list, though `--getappblocked` called it permitted. The cause is unknown; a macOS prompt waiting for a click is one guess. | The firewall is your setting, so it was not changed or worked around. |
 | 23 | Plain http from a non-localhost name is tested with a mapped host name in the browser. | Same conditions as a phone on home wifi, without needing the network. |
 | 24 | When the clock hits zero, the server always waits the full late second, even if everyone has answered. | Phones send unsent typing at zero. Ending on the first arrival lost the rest. |
 | 25 | The daily has no timer, and all five answers go in one send. | One send makes "one attempt" simple and safe. Answers are kept on the device until it succeeds. |
@@ -37,3 +37,5 @@ Made unattended. Newest at the bottom. Each one is cheap to reverse unless marke
 | 31 | Daily prompts walk through the approved list in order. | Neighbouring days never repeat. With only 12 and 10 approved prompts, each comes back every 4 to 5 days. More approvals fix that. |
 | 32 | Archive days are `noindex` and left out of the sitemap until they have 30 players **and** a note in `content/notes.json`. | Notes must be human-written, so none exist yet. |
 | 33 | Analytics are our own daily counters in D1. No outside service. | No account needed, and no ids stored. |
+| 34 | Today's answers, including on the report form, are shown only to browsers that have played today. My first version of the report test fetched the form without playing and so approved a leak. It was corrected. | "Play first, then peek." |
+| 35 | Errors are counted by kind and screen in our own table. No message text is kept. | A message can contain what a player typed. |

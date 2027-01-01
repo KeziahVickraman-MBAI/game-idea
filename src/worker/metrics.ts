@@ -1,4 +1,7 @@
-import type { Env } from './env';
+import * as v from 'valibot';
+import { clock, type Env } from './env';
+import { sameOrigin } from './http';
+import { allowed } from './limits';
 
 /** Adds to daily totals. Counts only: no ids, so nothing here can describe a person. */
 export async function count(env: Env, names: string[], now = Date.now()): Promise<void> {
@@ -12,4 +15,21 @@ export async function count(env: Env, names: string[], now = Date.now()): Promis
   } catch {
     console.error('metric write failed');
   }
+}
+
+const KINDS = new Set(['Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'DOMException', 'NetworkError', 'NotAllowedError', 'QuotaExceededError']);
+const oops = v.strictObject({ name: v.pipe(v.string(), v.maxLength(60)), screen: v.picklist(['party', 'daily']) });
+
+/** Counts a browser error by kind. Messages are never sent, since they can hold what someone typed. */
+export async function postError(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  if (!sameOrigin(request)) return new Response(null, { status: 403 });
+  if (!(await allowed(env, env.LIMIT_WRITE, request))) return new Response(null, { status: 429 });
+  const body = await request.text();
+  let data: unknown = null;
+  try { data = body.length < 200 ? JSON.parse(body) : null; } catch { /* stays null */ }
+  const parsed = v.safeParse(oops, data);
+  if (!parsed.success) return new Response(null, { status: 400 });
+  const kind = KINDS.has(parsed.output.name) ? parsed.output.name : 'Other';
+  ctx.waitUntil(count(env, [`error_${parsed.output.screen}_${kind}`], clock(env, request)));
+  return new Response(null, { status: 204 });
 }
