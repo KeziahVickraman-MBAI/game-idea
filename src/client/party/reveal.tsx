@@ -55,6 +55,7 @@ export function Reveal(screen: Screen) {
 
   const onBeat = (b: Beat) => {
     if (b.kind === 'flip' && result.mode === 'hide') follow(`[data-card="${result.cards[b.index]!.playerId}"]`);
+    if (b.kind === 'done') setTimeout(() => follow('.tally'), 30);
     if (b.kind === 'land') setTimeout(() => follow('.groups > :first-child'), 30);
     if (b.kind === 'card') play('pop', b.index);
     else if (b.kind === 'gather') play('whoosh');
@@ -152,7 +153,8 @@ function MatchReveal({ view, net, result, progress }: Screen & { result: MatchSu
     <div ref={root} class={`match-board${holding ? ' holding' : ''}`}>
       <ul class="groups">
         {groups.map((g) => {
-          const biggest = landed === result.groups.length && g === result.groups.at(-1) && g.members.length > 1;
+          // Groups that tie for biggest share the honour.
+          const biggest = landed === result.groups.length && g.members.length === big && big > 1;
           const each = result.points[g.members[0]!.playerId] ?? 0;
           const body = (
             <>

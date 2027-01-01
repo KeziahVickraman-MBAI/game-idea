@@ -91,6 +91,10 @@ test('with eight players on a small phone, each Hide card is on screen when it f
       return box!.y >= 0 && box!.y + box!.height <= bar!.y + 1;
     }, { timeout: 1000 }).toBe(true);
   }
+  await expect.poll(async () => {
+    const [tally, bar] = await Promise.all([page.locator('.tally').boundingBox(), page.locator('.actions').boundingBox()]);
+    return !!tally && tally.y + tally.height <= bar!.y + 1;
+  }, { timeout: 10_000 }).toBe(true);
   await closeAll(seats);
 });
 
