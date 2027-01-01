@@ -39,3 +39,6 @@ Made unattended. Newest at the bottom. Each one is cheap to reverse unless marke
 | 33 | Analytics are our own daily counters in D1. No outside service. | No account needed, and no ids stored. |
 | 34 | Today's answers, including on the report form, are shown only to browsers that have played today. My first version of the report test fetched the form without playing and so approved a leak. It was corrected. | "Play first, then peek." |
 | 35 | Errors are counted by kind and screen in our own table. No message text is kept. | A message can contain what a player typed. |
+| 36 | Ad pages get a per-request nonce policy and are not cached. Every other page keeps a policy that blocks Google's script outright. | The ad rule is enforced by the browser as well as by the templates. |
+| 37 | No ad on results until all five prompts have 30 answers, and none on thin archive days. | The spec says never on empty pages. |
+| 38 | `npm run dev` turns off wrangler's local data explorer. | It would otherwise be reachable from the same wifi with a forged Host header. |

@@ -1,4 +1,5 @@
 import { BRAND, TAGLINE } from '../../shared/brand';
+import { adScript, type Ads } from '../ads';
 import { html, type Html } from '../html';
 
 export interface Meta {
@@ -8,6 +9,8 @@ export interface Meta {
   noindex?: boolean;
   script?: 'party' | 'daily' | 'site';
   className?: string;
+  /** Set only when this page has an ad unit in it. */
+  ads?: Ads | null;
 }
 
 const head = (m: Meta): Html => html`<meta charset="utf-8">
@@ -19,10 +22,11 @@ ${m.noindex ? html`<meta name="robots" content="noindex">` : ''}
 ${m.canonical ? html`<link rel="canonical" href="${m.canonical}">` : ''}
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/style.css">
-${m.script ? html`<script type="module" src="/assets/${m.script}.js"></script>` : ''}`;
+${m.script ? html`<script type="module" src="/assets/${m.script}.js"${m.ads ? html` nonce="${m.ads.nonce}"` : ''}></script>` : ''}
+${m.ads ? adScript(m.ads) : ''}`;
 
 /** A bare page for the game screens. No site navigation, and never any ads. */
-export const gameShell = (m: Meta): Html => html`<!doctype html>
+export const gameShell = (m: Omit<Meta, 'ads'>): Html => html`<!doctype html>
 <html lang="en"><head>${head(m)}</head>
 <body class="game"><div id="app"><noscript><p>${BRAND} needs JavaScript to play. <a href="/how-to-play">Read how it works</a>.</p></noscript></div></body></html>`;
 

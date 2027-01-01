@@ -11,7 +11,7 @@
     "build:client": "vite build",
     "build:worker": "wrangler deploy --dry-run --outdir dist/worker",
     "db:local": "wrangler d1 migrations apply DB --local",
-    "dev": "npm run build:client && npm run db:local && wrangler dev --ip 0.0.0.0 --port 8787",
+    "dev": "npm run build:client && npm run db:local && X_LOCAL_EXPLORER=false wrangler dev --ip 0.0.0.0 --port 8787",
     "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.client.json && tsc -p tsconfig.node.json",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",

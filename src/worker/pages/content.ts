@@ -1,11 +1,12 @@
 import { BRAND } from '../../shared/brand';
+import { adUnit, type Ads } from '../ads';
 import { html, type Html } from '../html';
 import { sitePage } from './layout';
 
 const UPDATED = '2 January 2027';
 
-export const howToPlay = (canonical: string): Html => sitePage(
-  { title: `How to play | ${BRAND}`, canonical, className: 'prose-page', description: `The rules of ${BRAND}, with worked examples of Match, Hide and Bluff rounds and exactly how the points are counted.` },
+export const howToPlay = (canonical: string, ads: Ads | null): Html => sitePage(
+  { ads, title: `How to play | ${BRAND}`, canonical, className: 'prose-page', description: `The rules of ${BRAND}, with worked examples of Match, Hide and Bluff rounds and exactly how the points are counted.` },
   html`<h1>How to play</h1>
 <p class="lede">You need 3 to 8 people, a phone each, and about ten minutes.</p>
 <section><h2>Getting started</h2><ol><li>One person taps <strong>Start a room</strong> and shares the link, the QR code or the four-letter code.</li><li>Everyone opens it and picks a nickname. There’s nothing to install and no account.</li><li>The host starts the game. Seven rounds follow: Match, Hide, Match, Bluff, Match, Hide, Bluff. The last one is worth double.</li></ol></section>
@@ -28,7 +29,7 @@ export const howToPlay = (canonical: string): Html => sitePage(
 <p>It doesn’t have to be true. If you leave it blank, you sit the guessing out. If fewer than three people answer, nobody scores.</p></section>
 <section><h2>When things go wrong</h2><ul><li>Refreshed or lost signal? Open the same link and you’re back in your seat.</li><li>If the host drops out, whoever has been connected longest takes over after 10 seconds.</li><li>Friends can join mid-game. They play from the next round, starting on 0.</li><li>With fewer than 3 people connected the game pauses until someone is back.</li></ul></section>
 <section><h2>The daily</h2><p>Three Match prompts and two Hide prompts, the same for everyone, once a day. They change at 00:00 UTC. Match scores the share of players who agreed with you, and Hide scores the share who didn’t give your answer. Scores appear once a prompt has 30 answers, because a percentage of six people doesn’t mean much.</p></section>
-<p><a class="button" href="/">Start a game</a></p>`,
+<p><a class="button" href="/">Start a game</a></p>${adUnit(ads)}`,
 );
 
 export const about = (canonical: string): Html => sitePage(

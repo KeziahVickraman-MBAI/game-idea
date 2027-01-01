@@ -2,6 +2,7 @@ import { BRAND } from '../../shared/brand';
 import {
   addDays, buildProfile, dailyScore, dayLabel, firstLine, MIN_CROWD, shareText, type PastAnswer,
 } from '../../shared/daily';
+import { adUnit, type Ads } from '../ads';
 import type { Day, PromptResult } from '../daily';
 import { html, type Html } from '../html';
 import { gameShell, sitePage } from './layout';
@@ -47,7 +48,11 @@ export interface ResultsPage {
   endsAt: number;
   playedYesterday: boolean;
   origin: string;
+  ads: Ads | null;
 }
+
+/** Results are worth an ad only when there are real numbers to read. */
+export const hasNumbers = (results: PromptResult[]): boolean => results.every((r) => r.answers >= MIN_CROWD);
 
 export function dailyResults(p: ResultsPage): Html {
   const rounds = p.results.map((r) => ({
@@ -58,7 +63,7 @@ export function dailyResults(p: ResultsPage): Html {
   const total = rounds.reduce((t, r) => t + (r.score ?? 0), 0);
   const profile = p.closed ? null : buildProfile(p.history);
   return sitePage(
-    { title: `Your daily results | ${BRAND}`, noindex: true, script: 'site', className: 'results', description: 'How your five answers compare with everyone else who played.' },
+    { title: `Your daily results | ${BRAND}`, noindex: true, script: 'site', className: 'results', ads: p.ads, description: 'How your five answers compare with everyone else who played.' },
     html`<h1>${scored ? html`${total} <small>out of 500${p.closed ? '' : ' so far'}</small>` : p.closed ? 'Final results' : 'Answers in'}</h1>
 <p class="lede">${dayLabel(p.day.day)}. ${scored
   ? p.closed ? 'Final. These numbers won’t change.' : `${p.day.players} people have played. Numbers move until the day closes.`
@@ -71,7 +76,7 @@ ${profile && html`<section class="profile"><h2>How you think: ${profile.title}</
 <p class="note" role="status" data-copy-note></p>
 ${p.closed ? html`<p><a href="/daily">Play today’s daily</a></p>`
   : html`<p data-countdown="${p.endsAt - p.now}">New prompts at 00:00 UTC.</p>
-${p.playedYesterday && html`<p><a href="/daily/results?day=${addDays(p.day.day, -1)}">See yesterday’s final result</a></p>`}`}</div>`,
+${p.playedYesterday && html`<p><a href="/daily/results?day=${addDays(p.day.day, -1)}">See yesterday’s final result</a></p>`}`}</div>${adUnit(p.ads)}`,
   );
 }
 
@@ -94,16 +99,18 @@ export function archiveIndex(days: { day: string; players: number }[], canonical
 /** A day earns a place in search with a real crowd and a note written by a person. */
 export const isThin = (day: { players: number }, note: string | undefined): boolean => day.players < MIN_CROWD || !note;
 
-export function archiveDay(day: Day, results: PromptResult[], note: string | undefined, canonical: string): Html {
+export function archiveDay(day: Day, results: PromptResult[], note: string | undefined, canonical: string, offered: Ads | null): Html {
+  const ads = isThin(day, note) ? null : offered;
   return sitePage(
     {
+      ads,
       title: `${dayLabel(day.day)} results | ${BRAND}`, canonical, noindex: isThin(day, note),
       description: `What ${day.players} people answered to the five prompts on ${dayLabel(day.day)}, with final results.`,
     },
     html`<h1>${dayLabel(day.day)}</h1>
 <p class="lede">${day.players < MIN_CROWD ? firstLine(day.players, true) : `Final results from ${day.players} people.`}</p>
 ${note && html`<section class="editor-note"><h2>What surprised us</h2><p>${note}</p></section>`}
-<div class="results-list">${results.map((r) => html`<section class="result ${r.prompt.mode}"><p class="result-mode">${MODE[r.prompt.mode]}</p><h2>${r.prompt.text}</h2>${crowdList(r)}${reportLink(day.day, r)}</section>`)}</div>
+<div class="results-list">${results.map((r, i) => html`<section class="result ${r.prompt.mode}"><p class="result-mode">${MODE[r.prompt.mode]}</p><h2>${r.prompt.text}</h2>${crowdList(r)}${reportLink(day.day, r)}</section>${i === 1 || i === 3 ? adUnit(ads) : ''}`)}</div>
 <p><a href="/archive">All finished days</a></p>`,
   );
 }

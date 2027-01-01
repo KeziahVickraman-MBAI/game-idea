@@ -346,6 +346,12 @@ progress::-moz-progress-bar { background: var(--ink); border-radius: 7px; }
 .results-actions a, .day-list a { display: inline-flex; align-items: center; min-height: 44px; }
 .day-list { margin-top: 20px; }
 .day-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 18px; border-radius: 18px; background: var(--paper); font-weight: 700; }
+/* Ads: set apart by 150px so nobody taps one by accident, with the space held so nothing jumps. */
+.ad { margin: 150px auto; padding: 0 20px; max-width: 46rem; min-height: 310px; text-align: center; }
+.results-list .ad { margin: 24px auto; padding: 0; width: 100%; }
+.ad p { font-size: 0.8125rem; font-weight: 700; margin: 0 0 6px; }
+.ad ins { display: block; min-height: 280px; }
+.ad:has(ins[data-ad-status='unfilled']) { display: none; }
 html:not(.js) .js-only { display: none; }
 fieldset { margin: 18px 0; padding: 0; border: 0; display: grid; gap: 4px; }
 legend { font-weight: 800; padding: 0; margin-bottom: 8px; }

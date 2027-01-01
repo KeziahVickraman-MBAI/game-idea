@@ -1,4 +1,5 @@
 import { BRAND, TAGLINE } from '../../shared/brand';
+import { adUnit, type Ads } from '../ads';
 import { html, type Html } from '../html';
 import { sitePage } from './layout';
 
@@ -7,9 +8,9 @@ const PROBLEMS: Record<string, string> = {
   busy: 'That was a lot of rooms in a minute. Wait a moment, then try again.',
 };
 
-export const home = (problem: string | null, canonical: string): Html => sitePage(
+export const home = (problem: string | null, canonical: string, ads: Ads | null): Html => sitePage(
   {
-    title: `${BRAND}: ${TAGLINE}`, canonical, className: 'home',
+    title: `${BRAND}: ${TAGLINE}`, canonical, className: 'home', ads,
     description: 'A free party game for 3 to 8 people on their own phones. Match the crowd, dodge the crowd, then hide behind a bluff. No app and no account.',
   },
   html`<section class="hero"><h1>${TAGLINE}</h1>
@@ -26,5 +27,5 @@ ${problem && Object.hasOwn(PROBLEMS, problem) ? html`<p class="notice" role="ale
 <p>One person starts a room and shares the link or the QR code. Everyone joins with a nickname. You get 12 seconds to answer, or 25 when you’re bluffing, and then the answers turn over one at a time. That’s the bit people shout at.</p>
 <p>A game runs for seven rounds and the last one counts double. Then you see who won, who thinks alike, and who nobody can read. Play again if you like. It never starts by itself.</p>
 <p><a href="/how-to-play">How to play, with worked examples</a></p></section>
-<section class="daily-promo"><h2>No party tonight?</h2><p>The daily is five prompts, the same for everyone, once a day. See how your answers compare with everybody else who played.</p><a class="button" href="/daily">Play the daily</a></section>`,
+<section class="daily-promo"><h2>No party tonight?</h2><p>The daily is five prompts, the same for everyone, once a day. See how your answers compare with everybody else who played.</p><a class="button" href="/daily">Play the daily</a></section>${adUnit(ads)}`,
 );
