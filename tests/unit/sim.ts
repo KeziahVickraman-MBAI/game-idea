@@ -34,8 +34,11 @@ export class Sim {
   /** Moves the clock, ticking at each deadline on the way. */
   wait(ms: number) {
     const end = this.now + ms;
-    for (;;) {
-      const wake = nextWake(this.state, DURATIONS);
+    for (let same = 0; ;) {
+      const wake = nextWake(this.state, DURATIONS, this.now);
+      // A deadline that passes without changing anything would spin the alarm forever.
+      same = wake <= this.now ? same + 1 : 0;
+      if (same > 20) throw new Error(`alarm is spinning in ${this.state.phase}`);
       if (wake > end) break;
       this.now = Math.max(this.now, wake);
       this.send({ type: 'tick' });

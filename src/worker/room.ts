@@ -175,7 +175,7 @@ export class Room extends DurableObject<Env> {
     const playing = this.state.phase !== 'lobby' && this.state.phase !== 'final';
     const seated = this.open().some((ws) => this.attachment(ws).playerId);
     const checkup = seated ? now + (playing ? SILENT / 2 : SILENT) : Infinity;
-    void this.ctx.storage.setAlarm(Math.max(now, Math.min(nextWake(this.state, durations(this.env)), checkup)));
+    void this.ctx.storage.setAlarm(Math.max(now, Math.min(nextWake(this.state, durations(this.env), now), checkup)));
   }
 
   private broadcast(): void {

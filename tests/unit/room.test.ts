@@ -120,6 +120,19 @@ describe('the clock', () => {
     s.answer('p2', 'x1');
     expect(s.phase).toBe('reveal');
   });
+  it('takes every last-moment answer, even when the first to arrive completes the set', () => {
+    const s = new Sim(3);
+    s.start();
+    s.answer('p0', 'tea'); s.answer('p1', 'milk');
+    s.wait(11_900);
+    s.answer('p2', 'tea');
+    expect(s.phase).toBe('answering');
+    s.wait(200);
+    expect(s.answer('p1', 'tea')).toBeUndefined();
+    s.wait(900);
+    expect(s.phase).toBe('reveal');
+    expect(s.round.result!.points.p1).toBe(100);
+  });
   it('gives Bluff 25s to answer and 30s to guess', () => {
     const s = new Sim(3);
     s.start();
@@ -128,6 +141,9 @@ describe('the clock', () => {
     expect(s.phase).toBe('answering');
     for (const p of ['p0', 'p1']) s.answer(p, p);
     s.answer('p2', 'p2');
+    // The clock is at zero, so the late second runs in full even though everyone is in.
+    expect(s.phase).toBe('answering');
+    s.wait(1000);
     expect(s.phase).toBe('guessing');
     s.wait(30_900);
     expect(s.phase).toBe('guessing');
@@ -333,7 +349,7 @@ describe('connections', () => {
     for (const p of ['p0', 'p1', 'p2']) s.drop(p);
     s.connect('p1'); s.drop('p1');
     s.state.hostId = null;
-    expect(nextWake(s.state, DURATIONS)).toBe(start + 24 * 3_600_000);
+    expect(nextWake(s.state, DURATIONS, s.now)).toBe(start + 24 * 3_600_000);
   });
   it('does not grow without limit when strangers join and leave', () => {
     const s = new Sim(3);

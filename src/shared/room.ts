@@ -23,6 +23,8 @@ export const DURATIONS = {
   afterMerge: 10_000,
   /** Answers are taken this long after the clock hits zero. */
   late: 1000,
+  /** Phones send unsent typing when the clock hits zero. From just before then, wait for all of it. */
+  lastCall: 250,
   handover: 10_000,
   /** A player who dropped this recently still holds up an early finish. */
   blink: 5000,
@@ -307,7 +309,7 @@ export function isDone(s: RoomState, r: Round, id: string): boolean {
 }
 
 const everyoneDone = (s: RoomState, now: number, d: Durations): boolean =>
-  takesInput(s) && !missing(s).some((p) => p.connected || now < p.disconnectedAt + d.blink);
+  takesInput(s) && now < s.endsAt! - d.lastCall && !missing(s).some((p) => p.connected || now < p.disconnectedAt + d.blink);
 
 function advance(s: RoomState, ctx: Context, metrics: string[]) {
   const d = ctx.durations;
@@ -394,7 +396,7 @@ function shuffle<T>(list: T[], rng: () => number): T[] {
 }
 
 /** When the room next needs to act. The Durable Object sets its one alarm to this. */
-export function nextWake(s: RoomState, d: Durations): number {
+export function nextWake(s: RoomState, d: Durations, now: number): number {
   const times = [s.lastActivity + d.expire];
   const host = s.hostId ? byId(s, s.hostId) : undefined;
   if (host && !host.connected && online(s).length) times.push(host.disconnectedAt + d.handover);
@@ -403,7 +405,9 @@ export function nextWake(s: RoomState, d: Durations): number {
     if (cut !== null) times.push(cut);
     const waiting = missing(s);
     if (waiting.length && !waiting.some((p) => p.connected)) {
-      times.push(Math.max(...waiting.map((p) => p.disconnectedAt + d.blink)));
+      const giveUp = Math.max(...waiting.map((p) => p.disconnectedAt + d.blink));
+      // After last call nobody can end the round early, so waking for it would spin.
+      if (giveUp > now && giveUp < s.endsAt! - d.lastCall) times.push(giveUp);
     }
   }
   return Math.min(...times);
