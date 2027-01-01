@@ -1,0 +1,121 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { CLOSE, PING, PONG, type ClientMessage, type RoomError, type ServerMessage } from '../../shared/protocol';
+import type { RoomView } from '../../shared/view';
+import { seats, store } from '../lib/store';
+
+export type Status = 'connecting' | 'join' | 'in' | 'gone' | 'replaced' | 'kicked' | 'left';
+export interface JoinInfo { full: boolean; playing: boolean; players: number }
+
+export interface Connection {
+  status: Status;
+  online: boolean;
+  view: RoomView | null;
+  /** Server clock minus ours. */
+  offset: number;
+  joinInfo: JoinInfo | null;
+  error: { code: RoomError; at: number } | null;
+  send: (msg: ClientMessage) => void;
+  retry: () => void;
+}
+
+const PING_EVERY = 5000;
+const PONG_WITHIN = 12_000;
+
+/** Keeps one socket open to the room, and reconnects to the same seat when it drops. */
+export function useRoom(code: string): Connection {
+  const [state, set] = useState<Omit<Connection, 'send' | 'retry'>>({
+    status: 'connecting', online: false, view: null, offset: 0, joinInfo: null, error: null,
+  });
+  const socket = useRef<WebSocket | null>(null);
+  const open = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    let stopped = false;
+    let tries = 0;
+    let heard = 0;
+    let timer: number | undefined;
+    const patch = (p: Partial<Connection>) => set((s) => ({ ...s, ...p }));
+
+    const connect = () => {
+      clearTimeout(timer);
+      if (stopped) return;
+      const old = socket.current;
+      socket.current = null;
+      old?.close();
+      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/rooms/${code}/ws`);
+      socket.current = ws;
+      heard = Date.now();
+      ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', token: seats.get(code) } satisfies ClientMessage));
+      ws.onmessage = (e: MessageEvent<string>) => {
+        heard = Date.now();
+        tries = 0;
+        if (e.data === PONG) return;
+        const msg = JSON.parse(e.data) as ServerMessage;
+        if (msg.type === 'view') patch({ status: 'in', online: true, view: msg.view, offset: msg.view.now - Date.now() });
+        else if (msg.type === 'welcome') seats.set(code, msg.token);
+        else if (msg.type === 'needJoin') patch({ status: 'join', online: true, joinInfo: msg, view: null });
+        else patch({ error: { code: msg.error, at: Date.now() } });
+      };
+      ws.onclose = (e) => {
+        if (socket.current !== ws || stopped) return;
+        socket.current = null;
+        if (e.code === CLOSE.gone) return patch({ status: 'gone', online: false });
+        if (e.code === CLOSE.replaced) return patch({ status: 'replaced', online: false });
+        if (e.code === CLOSE.kicked) {
+          seats.clear(code);
+          return patch({ status: 'kicked', online: false });
+        }
+        patch({ online: false });
+        const wait = Math.min(5000, tries++ === 0 ? 100 : 300 * 2 ** tries) + Math.random() * 200;
+        timer = setTimeout(connect, wait);
+      };
+    };
+    open.current = connect;
+
+    const beat = setInterval(() => {
+      const ws = socket.current;
+      if (!ws) return;
+      if (Date.now() - heard > PONG_WITHIN) {
+        patch({ online: false });
+        connect();
+      } else if (ws.readyState === WebSocket.OPEN) ws.send(PING);
+    }, PING_EVERY);
+    // A phone that wakes up should not wait for the next retry.
+    const wake = () => {
+      const ws = socket.current;
+      if (document.visibilityState !== 'visible') return;
+      if (ws?.readyState === WebSocket.OPEN) ws.send(PING);
+      if (Date.now() - heard > PING_EVERY * 1.5 && (ws || timer)) connect();
+    };
+    document.addEventListener('visibilitychange', wake);
+    addEventListener('online', wake);
+    connect();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      clearInterval(beat);
+      document.removeEventListener('visibilitychange', wake);
+      removeEventListener('online', wake);
+      socket.current?.close();
+    };
+  }, [code]);
+
+  const [send] = useState(() => (msg: ClientMessage) => {
+    if (socket.current?.readyState !== WebSocket.OPEN) return;
+    socket.current.send(JSON.stringify(msg));
+    if (msg.type === 'leave') {
+      seats.clear(code);
+      set((s) => ({ ...s, status: 'left' }));
+      const ws = socket.current;
+      socket.current = null;
+      ws.close();
+    }
+  });
+  return { ...state, send, retry: () => open.current() };
+}
+
+/** Remembers that this browser has played in someone else's room, for the "later hosts" count. */
+export const guestHistory = {
+  played: () => store.get('guest') === '1',
+  mark: () => store.set('guest', '1'),
+};

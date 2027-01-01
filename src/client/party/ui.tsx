@@ -1,0 +1,102 @@
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { isMuted, play, setMuted } from '../lib/fx';
+import type { PlayerView, RoomView } from '../../shared/view';
+import { Avatar } from './art';
+import type { Connection } from './socket';
+import { useSeconds } from './hooks';
+
+export interface Screen { view: RoomView; net: Connection }
+export const find = (v: RoomView, id: string): PlayerView | undefined => v.players.find((p) => p.id === id);
+export const nameOf = (v: RoomView, id: string): string => (id === v.you ? 'You' : find(v, id)?.name ?? 'Someone');
+export const isHost = (v: RoomView): boolean => v.hostId === v.you;
+
+/** The screen's heading. Takes focus so keyboards and screen readers land here after a change. */
+export function Title({ children, focus = true, className = '' }: { children: ComponentChildren; focus?: boolean; className?: string }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (focus) ref.current?.focus({ preventScroll: true }); }, [focus]);
+  return <h1 ref={ref} tabIndex={-1} class={className}>{children}</h1>;
+}
+
+export function MuteButton() {
+  const [off, setOff] = useState(isMuted);
+  const toggle = () => { setMuted(!off); setOff(!off); play('tap'); };
+  return (
+    <button type="button" class="icon-button" aria-pressed={off} aria-label="Mute sound" onClick={toggle}>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />
+        {off ? <path d="M16 9.5l5 5M21 9.5l-5 5" /> : <path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />}
+      </svg>
+    </button>
+  );
+}
+
+export function TopBar({ view, net }: Screen) {
+  const r = view.round;
+  const [asking, setAsking] = useState(false);
+  return (
+    <header class="topbar">
+      <p class="room-code"><span class="sr-only">Room </span>{view.code}</p>
+      {r && (
+        <p class="dots" role="img" aria-label={`Round ${r.index + 1} of ${r.total}`}>
+          {Array.from({ length: r.total }, (_, i) => <i key={i} class={i < r.index ? 'past' : i === r.index ? 'now' : ''} />)}
+        </p>
+      )}
+      <div class="topbar-end">
+        <MuteButton />
+        {asking ? (
+          <span class="leave-ask">
+            <button type="button" class="small-button" onClick={() => net.send({ type: 'leave' })}>Leave</button>
+            <button type="button" class="small-button" onClick={() => setAsking(false)}>Stay</button>
+          </span>
+        ) : (
+          <button type="button" class="icon-button" aria-label="Leave the room" onClick={() => setAsking(true)}>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        )}
+      </div>
+    </header>
+  );
+}
+
+export function Timer({ view, net, length }: Screen & { length: number }) {
+  const seconds = useSeconds(view.endsAt, net.offset);
+  const low = seconds <= 5;
+  useEffect(() => { if (low && seconds > 0 && !view.paused) play('tick'); }, [low, seconds, view.paused]);
+  return (
+    <div class={`timer${low ? ' low' : ''}`}>
+      <span class="timer-number" role="timer" aria-label={`${seconds} seconds left`}>{seconds}</span>
+      <span class="timer-track" aria-hidden="true"><i style={{ transform: `scaleX(${Math.min(1, seconds / length)})` }} /></span>
+      <span class="sr-only" aria-live="assertive">{seconds === 5 ? '5 seconds left' : ''}</span>
+    </div>
+  );
+}
+
+/** Who has locked in. Names are spoken; sighted players see faces light up. */
+export function LockedIn({ view, ids }: { view: RoomView; ids: string[] }) {
+  const done = view.round!.lockedIn;
+  const count = ids.filter((id) => done.includes(id)).length;
+  return (
+    <div class="locked">
+      <ul aria-label="Players">
+        {ids.map((id) => {
+          const p = find(view, id);
+          if (!p) return null;
+          const ready = done.includes(id);
+          return (
+            <li key={id} class={ready ? 'ready' : ''}>
+              <Avatar seat={p.seat} size={34} off={!p.connected} />
+              <span class="sr-only">{p.name}{ready ? ', locked in' : p.connected ? ', thinking' : ', offline'}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <p>{count} of {ids.length} locked in</p>
+    </div>
+  );
+}
+
+export function Person({ view, id, size = 32 }: { view: RoomView; id: string; size?: number }) {
+  const p = find(view, id);
+  return <span class="person"><Avatar seat={p?.seat ?? 0} size={size} off={!p?.connected} /><span class="person-name">{nameOf(view, id)}</span></span>;
+}

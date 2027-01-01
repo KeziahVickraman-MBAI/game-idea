@@ -1,0 +1,63 @@
+import * as v from 'valibot';
+import { MAX_ANSWER, textLength } from './clean';
+
+const round = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(6));
+const id = v.pipe(v.string(), v.minLength(1), v.maxLength(24));
+
+const intents = [
+  v.strictObject({ type: v.literal('start') }),
+  v.strictObject({
+    type: v.literal('answer'),
+    round,
+    text: v.pipe(v.string(), v.maxLength(400), v.check((t) => textLength(t) <= MAX_ANSWER, 'too long')),
+  }),
+  v.strictObject({
+    type: v.literal('guess'), round, slot: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2)), playerId: id,
+  }),
+  v.strictObject({ type: v.literal('next'), round }),
+  v.strictObject({ type: v.literal('merge'), round, a: id, b: id }),
+  v.strictObject({ type: v.literal('undo'), round }),
+  v.strictObject({ type: v.literal('kick'), playerId: id }),
+  v.strictObject({ type: v.literal('leave') }),
+  v.strictObject({ type: v.literal('end') }),
+] as const;
+
+export type Intent = v.InferOutput<(typeof intents)[number]>;
+
+export const messageSchema = v.variant('type', [
+  /** First message on every socket. A known token takes its seat back. */
+  v.strictObject({ type: v.literal('hello'), token: v.nullable(v.pipe(v.string(), v.maxLength(64))) }),
+  v.strictObject({
+    type: v.literal('join'), name: v.pipe(v.string(), v.maxLength(200)), returning: v.boolean(),
+  }),
+  ...intents,
+]);
+export type ClientMessage = v.InferOutput<typeof messageSchema>;
+
+/** Messages are small. Anything bigger is not from our client. */
+export const MAX_MESSAGE = 2048;
+
+export function parseMessage(raw: string | ArrayBuffer): ClientMessage | null {
+  if (typeof raw !== 'string' || raw.length > MAX_MESSAGE) return null;
+  try {
+    const parsed = v.safeParse(messageSchema, JSON.parse(raw));
+    return parsed.success ? parsed.output : null;
+  } catch {
+    return null;
+  }
+}
+
+export type RoomError =
+  | 'notHost' | 'needPlayers' | 'wrongPhase' | 'stale' | 'invalid' | 'paused' | 'full' | 'badName';
+
+export type ServerMessage =
+  | { type: 'needJoin'; full: boolean; playing: boolean; players: number }
+  | { type: 'welcome'; token: string }
+  | { type: 'view'; view: import('./view').RoomView }
+  | { type: 'error'; error: RoomError };
+
+/** WebSocket close codes the client acts on. */
+export const CLOSE = { replaced: 4001, kicked: 4003, gone: 4004, abuse: 4008 } as const;
+
+export const PING = 'ping';
+export const PONG = 'pong';

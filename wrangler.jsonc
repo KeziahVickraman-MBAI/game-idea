@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sameish",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "send_metrics": false,
+  "assets": { "directory": "dist/client", "binding": "ASSETS", "html_handling": "none" },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "d1_databases": [
+    // Placeholder id. `wrangler d1 create sameish` gives the real one at deploy time.
+    { "binding": "DB", "database_name": "sameish", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "ratelimits": [
+    { "name": "LIMIT_CREATE", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+    { "name": "LIMIT_JOIN", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
+    { "name": "LIMIT_WRITE", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } }
+  ],
+  // Invocation logs hold request details such as IP addresses, so they stay off.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  "vars": {
+    "ADS_ENABLED": "false",
+    "ADSENSE_CLIENT": "",
+    "ADSENSE_SLOT_RESULTS": "",
+    "ADSENSE_SLOT_ARCHIVE": "",
+    "ADSENSE_SLOT_HOME": "",
+    "SITE_ORIGIN": "",
+    "CONTACT_EMAIL": ""
+  }
+}

@@ -10,3 +10,17 @@ Made unattended. Newest at the bottom. Each one is cheap to reverse unless marke
 | 4 | `@cloudflare/vitest-plugin`, not `vitest-pool-workers`. | It replaced the older package and supports Vitest 5. |
 | 5 | No Preact Vite preset. | Vite compiles JSX itself; the preset pulled in packages with open advisories. |
 | 6 | Ad label is "Advertisements", not "Advertisement". | AdSense policy allows only "Advertisements" or "Sponsored Links" (checked 2 Jan 2027). |
+| 7 | A typo needs 5 letters in **both** words, so "quen" is not "queen". One of my own test cases had this wrong and was corrected before the code existed. | Spec section 3, rule 4. |
+| 8 | If two people write the same Bluff answer, guessing either of them is right. | Otherwise a fair guess is marked wrong by luck. |
+| 9 | Answers made only of emoji or symbols count. Invisible characters do not. | "🍕" is a real answer. |
+| 10 | Match answers that differ only by a space are equal ("lap top" = "laptop"). Typos include swapping two neighbouring letters. | Follows the intent of "strip punctuation" and "one typo". |
+| 11 | All aliases beyond the two in BUILD.md are mine. | They affect scores. Listed for your review in MORNING.md. |
+| 12 | For Hide, the prompt whose answer count best fits 1.5 to 3 times the players is chosen, unused ones first. | With 7 or 8 players only months and zodiac signs truly fit. Larger sets are drafted for review. |
+| 13 | The 20s auto-advance starts when the reveal animation ends. A join by the host keeps it open at least 10s more. | With 8 Bluff answers the reveal itself lasts longer than 20s. The host can skip at any time. |
+| 14 | An input phase waits 5s for someone who just dropped before ending early. | A refresh should not cost you the round. |
+| 15 | Host leaving on purpose hands over at once. Losing signal waits the 10s. | Nothing to wait for. |
+| 16 | The host can remove a player in the lobby and after a game, and can end a paused game. | Codes are short, so strangers can wander in, and a paused game needs a way out. |
+| 17 | In a full lobby a new player takes the seat of whoever has been offline longest. Mid-game, seats are kept. | Otherwise one dead phone blocks a seat all night. |
+| 18 | Room codes use 20 consonants. | They cannot spell words. |
+| 19 | First person into a room is its host. | The creator lands there before the link exists for anyone else. |
+| 20 | Rate limits are per address: 10 rooms, 120 joins, 20 writes a minute. | A party or a school shares one address. |

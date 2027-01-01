@@ -1,8 +1,9 @@
+import { cleanText } from './clean';
 import type { Prompt } from './prompts';
 
 /** Lowercase, trim, strip accents and punctuation, and drop a leading a/an/the. */
 export function normalise(raw: string): string {
-  const base = raw.normalize('NFKC').toLowerCase().trim();
+  const base = cleanText(raw).normalize('NFKC').toLowerCase().trim();
   const clean = base
     .normalize('NFD')
     // Only Latin, Greek and Cyrillic marks are accents. Elsewhere they can be vowels.

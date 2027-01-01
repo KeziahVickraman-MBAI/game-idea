@@ -52,6 +52,12 @@ describe('scoreMatch', () => {
   });
 });
 
+describe('invisible answers', () => {
+  it('count as no answer', () => {
+    expect(scoreMatch(ids(3), answers('\u200B', '\u200B', 'cat'), match, [], 1).noAnswer).toEqual(['p0', 'p1']);
+  });
+});
+
 describe('scoreHide', () => {
   it('pays 100 for valid and unique only', () => {
     const r = scoreHide(ids(6), answers('king', 'rook', 'Castle', 'dragon', 'queeen', null), hide, 1);
@@ -113,6 +119,10 @@ describe('scoreBluff', () => {
     expect(r.skipped).toBe(true);
     expect(Object.values(r.points)).toEqual([0, 0, 0, 0]);
     expect(r.items.map((i) => i.text).sort()).toEqual(['one', 'two']);
+  });
+  it('ignores a guess naming yourself or a stranger, even if you wrote the same thing', () => {
+    const r = scoreBluff(ids(3), answers('nap', 'nap', 'run'), ids(3), { p0: { 0: 'p0', 1: 'zz' } }, 1);
+    expect(r.points).toEqual({ p0: 0, p1: 0, p2: 0 });
   });
   it('accepts either author when two people wrote the same thing', () => {
     const r = scoreBluff(ids(3), answers('Nap', 'nap!', 'run'), ids(3), { p2: { 0: 'p1', 1: 'p0' } }, 1);

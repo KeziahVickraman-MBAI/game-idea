@@ -121,7 +121,7 @@ export function scoreBluff(
     for (const by of circle) {
       guessTargets(circle, by).forEach((author, slot) => {
         const guess = guesses[by]?.[slot];
-        if (guess === undefined) return;
+        if (guess === undefined || guess === by || !players.includes(guess)) return;
         // If two people wrote the same thing, naming either of them is right.
         const correct =
           guess === author || (circle.includes(guess) && sameAnswer(answers[guess] ?? '', answers[author] ?? '', noPrompt));
