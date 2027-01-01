@@ -22,6 +22,12 @@ export interface Env {
 
 export const testing = (env: Env): boolean => env.TEST_HOOKS === '1';
 
+/** The time a request happens at. Tests may set their own clock. */
+export function clock(env: Env, request: Request): number {
+  const fake = testing(env) ? Number(request.headers.get('x-test-now')) : 0;
+  return fake || Date.now();
+}
+
 export function durations(env: Env): Durations {
   if (!testing(env) || !env.TEST_DURATIONS) return DURATIONS;
   return { ...DURATIONS, ...(JSON.parse(env.TEST_DURATIONS) as Partial<Durations>) };

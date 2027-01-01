@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { acceptedAnswer, groupAnswers, normalise, sameAnswer } from '../../src/shared/matching';
+import drafts from '../../content/review/drafts.json' with { type: 'json' };
 import { BANK, type Prompt } from '../../src/shared/prompts';
 
 const plain: Prompt = { id: 't', mode: 'match', text: 'x' };
@@ -143,6 +144,16 @@ describe('prompt files', () => {
           if (p.accepted) expect(p.accepted).toContain(v);
         }
       }
+    }
+  });
+  it('keeps drafts out of the game, but ready to move in', () => {
+    const live = Object.values(BANK).flat();
+    const waiting = Object.values(drafts).flat() as unknown as Prompt[];
+    expect(new Set([...live, ...waiting].map((p) => p.id)).size).toBe(live.length + waiting.length);
+    expect(live.filter((p) => waiting.some((d) => d.text === p.text))).toEqual([]);
+    for (const d of waiting) {
+      for (const a of d.accepted ?? []) expect(acceptedAnswer(a, d), `${d.id} ${a}`).toBe(a);
+      for (const [k, v] of Object.entries(d.aliases ?? {})) expect(d.accepted, `${d.id} ${k}`).toContain(v);
     }
   });
   it('matches the approved list in BUILD.md', () => {

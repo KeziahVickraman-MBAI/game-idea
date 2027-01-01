@@ -1,14 +1,22 @@
+import notes from '../../content/notes.json';
 import { BRAND } from '../shared/brand';
 import { CODE_LETTERS, parseCode } from '../shared/code';
-import type { Env } from './env';
+import { addDays, dayOf, isDay, nextMidnight } from '../shared/daily';
+import { closedDays, findDay, forgetOldLinks, getDaily, hasPlayed, historyOf, playerOf, postDaily, resultsFor } from './daily';
+import { clock, type Env } from './env';
 import { html } from './html';
 import { page, redirect, sameOrigin } from './http';
 import { allowed } from './limits';
 import { count } from './metrics';
+import { about, contact, howToPlay, notFound, privacy, terms } from './pages/content';
+import { archiveDay, archiveIndex, dailyGame, dailyResults, isThin, notPlayed, reportDone, reportForm } from './pages/daily';
 import { home } from './pages/home';
-import { gameShell, sitePage } from './pages/layout';
+import { gameShell } from './pages/layout';
 
 export { Room } from './room';
+
+/** Notes on finished days, written by a person. Keyed by date. */
+const NOTES: Record<string, string | undefined> = notes;
 
 async function createRoom(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (!sameOrigin(request)) return new Response('Forbidden', { status: 403 });
@@ -32,33 +40,121 @@ async function socket(request: Request, env: Env, rawCode: string): Promise<Resp
   return env.ROOMS.getByName(code).fetch(request);
 }
 
+const ONCE_AN_HOUR = 'public, max-age=3600';
+const BRIEFLY = 'public, max-age=300';
+
+/** The site's public address. Config wins, so previews and aliases do not become canonical. */
+const originOf = (env: Env, url: URL): string => env.SITE_ORIGIN.replace(/\/+$/, '') || url.origin;
+
+async function dailyResultsPage(request: Request, env: Env, url: URL): Promise<Response> {
+  const now = clock(env, request);
+  const today = dayOf(now);
+  const wanted = url.searchParams.get('day') ?? today;
+  const player = playerOf(request);
+  const closed = wanted < today;
+  const day = isDay(wanted) && wanted <= today && player && (await hasPlayed(env, wanted, player)) ? await findDay(env, wanted) : null;
+  if (!day || !player) return page(notPlayed(closed), url.host);
+  const [results, history, playedYesterday] = await Promise.all([
+    resultsFor(env, day, player), closed ? [] : historyOf(env, player), closed ? false : hasPlayed(env, addDays(today, -1), player),
+  ]);
+  return page(dailyResults({ day, results, history, closed, endsAt: nextMidnight(now), playedYesterday, origin: originOf(env, url) }), url.host);
+}
+
+/** The public results for one prompt of a day that exists. Shared by the report form and its handler. */
+async function publicPrompt(env: Env, day: string, promptId: string) {
+  const found = isDay(day) ? await findDay(env, day) : null;
+  const result = found && (await resultsFor(env, found, null)).find((r) => r.prompt.id === promptId);
+  return result?.popular.length ? result : null;
+}
+
+async function postReport(request: Request, env: Env, url: URL): Promise<Response> {
+  if (!sameOrigin(request)) return new Response('Forbidden', { status: 403 });
+  if (!(await allowed(env, env.LIMIT_WRITE, request))) return new Response('Too many reports. Try again in a minute.', { status: 429 });
+  const body = await request.text();
+  const form = new URLSearchParams(body.length > 2000 ? '' : body);
+  const [day, prompt, answer] = ['day', 'prompt', 'answer'].map((k) => form.get(k) ?? '') as [string, string, string];
+  const result = await publicPrompt(env, day, prompt);
+  if (!result?.popular.some((a) => a.key === answer)) return page(notFound(), url.host, { status: 400 });
+  await env.DB.prepare('INSERT INTO report (day, prompt, key, reported) VALUES (?, ?, ?, ?)').bind(day, prompt, answer, dayOf(clock(env, request))).run();
+  return page(reportDone(), url.host);
+}
+
+async function archivePage(env: Env, url: URL, day: string, today: string): Promise<Response> {
+  const found = isDay(day) && day < today ? await findDay(env, day) : null;
+  if (!found?.players) return page(notFound(), url.host, { status: 404 });
+  const results = await resultsFor(env, found, null);
+  return page(archiveDay(found, results, NOTES[day], `${originOf(env, url)}/archive/${day}`), url.host, { cache: BRIEFLY });
+}
+
+async function sitemap(env: Env, url: URL, today: string): Promise<Response> {
+  const days = (await closedDays(env, today)).filter((d) => !isThin(d, NOTES[d.day])).map((d) => `/archive/${d.day}`);
+  const paths = ['/', '/how-to-play', '/daily', ...(days.length ? ['/archive'] : []), ...days, '/about', '/contact', '/privacy', '/terms'];
+  const list = paths.map((p) => html`<url><loc>${originOf(env, url) + p}</loc></url>`);
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n${html`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${list}</urlset>`}`, {
+    headers: { 'Content-Type': 'application/xml', 'Cache-Control': ONCE_AN_HOUR },
+  });
+}
+
 async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
-  const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : '/';
-  const get = request.method === 'GET' || request.method === 'HEAD';
+  const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') || '/' : '/';
+  const { host } = url;
 
-  if (path === '/rooms' && request.method === 'POST') return createRoom(request, env, ctx);
+  if (request.method === 'POST') {
+    if (path === '/rooms') return createRoom(request, env, ctx);
+    if (path === '/api/daily') return postDaily(request, env, ctx);
+    if (path === '/report') return postReport(request, env, url);
+  }
   const ws = /^\/api\/rooms\/([^/]+)\/ws$/.exec(path);
   if (ws) return socket(request, env, ws[1]!);
-  if (!get) return new Response('Method not allowed', { status: 405 });
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
 
-  if (path === '/') return page(home(url.searchParams.get('problem')), url.host);
-  if (path === '/join') {
-    const code = parseCode(url.searchParams.get('code') ?? '');
-    return redirect(code ? `/r/${code}` : '/?problem=code');
-  }
   const room = /^\/r\/([^/]+)$/.exec(path);
   if (room) {
     const code = parseCode(room[1]!);
     if (code && code !== room[1]) return redirect(`/r/${code}`);
-    return page(gameShell({ title: `${BRAND} room`, noindex: true, script: 'party' }), url.host, { status: code ? 200 : 404 });
+    return page(gameShell({ title: `${BRAND} room`, noindex: true, script: 'party' }), host, { status: code ? 200 : 404 });
   }
-  return page(
-    sitePage({ title: `Not found | ${BRAND}`, noindex: true }, html`<h1>That page isn't here</h1>
-<p>The link may be mistyped.</p><p><a class="button" href="/">Go to the home page</a></p>`),
-    url.host,
-    { status: 404 },
-  );
+
+  const today = dayOf(clock(env, request));
+  const canonical = originOf(env, url) + path;
+  const archived = /^\/archive\/([^/]+)$/.exec(path);
+  if (archived) return archivePage(env, url, archived[1]!, today);
+
+  switch (path) {
+    case '/':
+      return page(home(url.searchParams.get('problem'), canonical), host, { cache: url.search ? 'no-store' : BRIEFLY });
+    case '/join': {
+      const code = parseCode(url.searchParams.get('code') ?? '');
+      return redirect(code ? `/r/${code}` : '/?problem=code');
+    }
+    case '/daily':
+      if (await hasPlayed(env, today, playerOf(request))) return redirect('/daily/results');
+      return page(dailyGame(canonical), host);
+    case '/api/daily':
+      return getDaily(request, env);
+    case '/daily/results':
+      return dailyResultsPage(request, env, url);
+    case '/archive':
+      return page(archiveIndex(await closedDays(env, today), canonical), host, { cache: BRIEFLY });
+    case '/report': {
+      const day = url.searchParams.get('day') ?? '';
+      const result = await publicPrompt(env, day, url.searchParams.get('prompt') ?? '');
+      return result ? page(reportForm(day, result), host) : page(notFound(), host, { status: 404 });
+    }
+    case '/how-to-play': return page(howToPlay(canonical), host, { cache: ONCE_AN_HOUR });
+    case '/about': return page(about(canonical), host, { cache: ONCE_AN_HOUR });
+    case '/contact': return page(contact(canonical, env.CONTACT_EMAIL), host, { cache: ONCE_AN_HOUR });
+    case '/privacy': return page(privacy(canonical, false), host, { cache: ONCE_AN_HOUR });
+    case '/terms': return page(terms(canonical), host, { cache: ONCE_AN_HOUR });
+    case '/sitemap.xml': return sitemap(env, url, today);
+    case '/robots.txt':
+      return new Response(`User-agent: *\nDisallow: /api/\nAllow: /\n\nSitemap: ${originOf(env, url)}/sitemap.xml\n`, {
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': ONCE_AN_HOUR },
+      });
+    default:
+      return page(notFound(), host, { status: 404 });
+  }
 }
 
 export default {
@@ -70,5 +166,8 @@ export default {
       console.error('request failed', e instanceof Error ? e.name : 'unknown');
       return new Response('Something broke. Try again.', { status: 500 });
     }
+  },
+  async scheduled(controller, env) {
+    await forgetOldLinks(env, controller.scheduledTime);
   },
 } satisfies ExportedHandler<Env>;

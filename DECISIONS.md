@@ -27,3 +27,13 @@ Made unattended. Newest at the bottom. Each one is cheap to reverse unless marke
 | 21 | Three players who all matched each other share "most in sync", and two can share the other awards. Wider ties give no award. | The strict version left many games with no awards at all. |
 | 22 | Tests use loopback only. Reaching the game from another device is **untested**: this Mac accepts the connection but `workerd` never gets it, while Node and Python do. `workerd` is missing from the firewall's app list, so the likely cause is a macOS prompt waiting for a click. | The firewall is your setting, so it was not changed or worked around. |
 | 23 | Plain http from a non-localhost name is tested with a mapped host name in the browser. | Same conditions as a phone on home wifi, without needing the network. |
+| 24 | When the clock hits zero, the server always waits the full late second, even if everyone has answered. | Phones send unsent typing at zero. Ending on the first arrival lost the rest. |
+| 25 | The daily has no timer, and all five answers go in one send. | One send makes "one attempt" simple and safe. Answers are kept on the device until it succeeds. |
+| 26 | Daily Match answers are grouped by exact wording after aliases and plurals, without typo matching. | Totals grow one at a time. Typo groups would shift as new answers arrive. Hide still forgives typos. |
+| 27 | Daily scores: Match is the share who gave your answer, Hide is 100 minus that share. Total out of 500. Both count you. | The simplest reading of the spec, and easy to explain. |
+| 28 | The 30-answer rule is per prompt, and no total shows until all five prompts pass it. | People can skip prompts. |
+| 29 | Answers sent after midnight UTC for the old day are refused with an explanation. | "Final" has to mean final. |
+| 30 | A day's prompts are stored the first time that day is opened. | Later edits to the prompt files cannot rewrite history. |
+| 31 | Daily prompts walk through the approved list in order. | Neighbouring days never repeat. With only 12 and 10 approved prompts, each comes back every 4 to 5 days. More approvals fix that. |
+| 32 | Archive days are `noindex` and left out of the sitemap until they have 30 players **and** a note in `content/notes.json`. | Notes must be human-written, so none exist yet. |
+| 33 | Analytics are our own daily counters in D1. No outside service. | No account needed, and no ids stored. |
