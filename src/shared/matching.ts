@@ -98,14 +98,20 @@ export function acceptedAnswer(raw: string, prompt: Prompt): string | null {
 
 /**
  * Groups equal answers. "One typo apart" is not transitive, so groups are connected
- * components: the result is the same whatever order answers arrive in.
+ * components. An answer that sits between two known ones joins neither, or it would glue them
+ * together. Known answers go first, so the result is the same whatever order they arrive in.
  */
 export function groupAnswers<T extends { text: string }>(entries: T[], prompt: Prompt): T[][] {
   const keys = entries.map((e) => canonical(e.text, prompt));
+  const isKnown = (i: number) => known(prompt).has(keys[i]!);
+  const order = keys.map((_, i) => i).filter((i) => keys[i] !== '')
+    .sort((a, b) => Number(isKnown(b)) - Number(isKnown(a)) || (keys[a]! < keys[b]! ? -1 : keys[a]! > keys[b]! ? 1 : a - b));
   const groups: number[][] = [];
-  keys.forEach((key, i) => {
-    if (key === '') return;
-    const hits = groups.filter((g) => g.some((j) => sameCanonical(key, keys[j]!, prompt)));
+  order.forEach((i) => {
+    const key = keys[i]!;
+    let hits = groups.filter((g) => g.some((j) => sameCanonical(key, keys[j]!, prompt)));
+    const anchors = hits.flat().filter(isKnown);
+    if (anchors.some((a) => !sameCanonical(keys[a]!, keys[anchors[0]!]!, prompt))) hits = hits.filter((g) => g.some((j) => keys[j] === key));
     const merged = [...hits.flat(), i].sort((a, b) => a - b);
     for (const hit of hits) groups.splice(groups.indexOf(hit), 1);
     groups.push(merged);

@@ -6,7 +6,7 @@ import type { RoundSummary } from './scoring';
  */
 export interface Beat {
   at: number;
-  kind: 'card' | 'gather' | 'land' | 'flip' | 'crash' | 'answer' | 'guesses' | 'author' | 'done';
+  kind: 'card' | 'gather' | 'hold' | 'land' | 'flip' | 'crash' | 'answer' | 'guesses' | 'author' | 'done';
   index: number;
 }
 
@@ -22,8 +22,8 @@ export function revealBeats(r: RoundSummary): Beat[] {
     for (let i = 0; i < cards; i++) add('card', i, 450);
     if (cards) add('gather', 0, 800);
     r.groups.forEach((_, i) => {
-      // Hold before the biggest group lands.
-      if (i === r.groups.length - 1 && r.groups.length > 1) at += 700;
+      // A drumroll before the biggest group lands.
+      if (i === r.groups.length - 1 && i > 0 && r.groups[i]!.members.length > 1) add('hold', i, 950);
       add('land', i, 800);
     });
   } else if (r.mode === 'hide') {

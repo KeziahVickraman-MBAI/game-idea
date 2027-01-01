@@ -1,9 +1,9 @@
 import notes from '../../content/notes.json';
 import { BRAND } from '../shared/brand';
 import { CODE_LETTERS, parseCode } from '../shared/code';
-import { addDays, dayOf, isDay, nextMidnight } from '../shared/daily';
-import { adPolicy, adsFor, adsOn, adsTxt, type Ads } from './ads';
-import { closedDays, findDay, forgetOldLinks, getDaily, hasPlayed, historyOf, playerOf, postDaily, resultsFor } from './daily';
+import { dayOf, isDay, nextMidnight } from '../shared/daily';
+import { adPolicy, adsFor, adsPlanned, adsTxt, type Ads } from './ads';
+import { closedDays, findDay, forgetOldLinks, getDaily, hasPlayed, historyOf, playerOf, postDaily, resultsFor, yesterdayOf } from './daily';
 import { clock, type Env } from './env';
 import { html } from './html';
 import { page, readText, redirect, sameOrigin } from './http';
@@ -58,12 +58,11 @@ async function dailyResultsPage(request: Request, env: Env, url: URL): Promise<R
   const player = playerOf(request);
   const closed = wanted < today;
   const day = isDay(wanted) && wanted <= today && player && (await hasPlayed(env, wanted, player)) ? await findDay(env, wanted) : null;
-  if (!day || !player) return page(notPlayed(closed), url.host);
-  const [results, history, playedYesterday] = await Promise.all([
-    resultsFor(env, day, player), closed ? [] : historyOf(env, player), closed ? false : hasPlayed(env, addDays(today, -1), player),
-  ]);
+  const yesterday = closed ? null : await yesterdayOf(env, today, player);
+  if (!day || !player) return page(notPlayed(closed, yesterday), url.host);
+  const [results, history] = await Promise.all([resultsFor(env, day, player), closed ? [] : historyOf(env, player)]);
   const ads = hasNumbers(results) ? adsFor(env, 'results') : null;
-  return page(dailyResults({ ads, day, results, history, closed, now, endsAt: nextMidnight(now), playedYesterday, origin: originOf(env, url) }), url.host, withAds(ads, 'no-store'));
+  return page(dailyResults({ ads, day, results, history, closed, now, endsAt: nextMidnight(now), yesterday, origin: originOf(env, url) }), url.host, withAds(ads, 'no-store'));
 }
 
 /** The public results for one prompt of a day that exists. Shared by the report form and its handler. */
@@ -91,7 +90,7 @@ async function archivePage(env: Env, url: URL, day: string, today: string): Prom
   const found = isDay(day) && day < today ? await findDay(env, day) : null;
   if (!found?.players) return page(notFound(), url.host, { status: 404 });
   const results = await resultsFor(env, found, null);
-  const ads = isThin(found, NOTES[day]) ? null : adsFor(env, 'archive');
+  const ads = isThin({ ...found, full: hasNumbers(results) }, NOTES[day]) ? null : adsFor(env, 'archive');
   return page(archiveDay(found, results, NOTES[day], `${originOf(env, url)}/archive/${day}`, ads), url.host, withAds(ads, BRIEFLY));
 }
 
@@ -149,7 +148,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     case '/daily/results':
       return dailyResultsPage(request, env, url);
     case '/archive':
-      return page(archiveIndex(await closedDays(env, today), canonical), host, { cache: BRIEFLY });
+      return page(archiveIndex((await closedDays(env, today)).map((d) => ({ ...d, thin: isThin(d, NOTES[d.day]) })), canonical), host, { cache: BRIEFLY });
     case '/report': {
       const day = url.searchParams.get('day') ?? '';
       const result = await publicPrompt(request, env, day, url.searchParams.get('prompt') ?? '');
@@ -161,11 +160,11 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     }
     case '/about': return page(about(canonical), host, { cache: ONCE_AN_HOUR });
     case '/contact': return page(contact(canonical, env.CONTACT_EMAIL), host, { cache: ONCE_AN_HOUR });
-    case '/privacy': return page(privacy(canonical, adsOn(env)), host, { cache: ONCE_AN_HOUR });
+    case '/privacy': return page(privacy(canonical, adsPlanned(env)), host, { cache: ONCE_AN_HOUR });
     case '/terms': return page(terms(canonical), host, { cache: ONCE_AN_HOUR });
     case '/sitemap.xml': return sitemap(env, url, today);
     case '/ads.txt':
-      if (!adsOn(env)) return page(notFound(), host, { status: 404 });
+      if (!adsPlanned(env)) return page(notFound(), host, { status: 404 });
       return new Response(adsTxt(env), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': ONCE_AN_HOUR } });
     case '/robots.txt':
       return new Response(`User-agent: *\nDisallow: /api/\nAllow: /\n\nSitemap: ${originOf(env, url)}/sitemap.xml\n`, {

@@ -7,8 +7,9 @@ import { durations, type Env } from './env';
 import { count } from './metrics';
 
 const KEY = 'room';
-/** Clients ping every 5s. Silence this long means the phone is gone, even if TCP has not noticed. */
-const SILENT = 20_000;
+/** Clients ping every 5s. Two missed pings mean the phone is gone, even if TCP has not noticed. */
+const SILENT = 12_000;
+const CHECK_EVERY = 5000;
 const MAX_SOCKETS = 24;
 
 interface Attachment { playerId: string | null; openedAt: number }
@@ -112,10 +113,13 @@ export class Room extends DurableObject<Env> {
   private check(now: number): void {
     for (const ws of this.open()) {
       const heard = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
-      if (now - Math.max(heard, this.attachment(ws).openedAt) < SILENT) continue;
-      const { playerId } = this.attachment(ws);
+      const { playerId, openedAt } = this.attachment(ws);
+      const last = Math.max(heard, openedAt);
+      if (now - last < SILENT) continue;
       // An idle visitor on the join form may stay. A silent player has lost signal.
-      if (playerId) this.unseat(ws, 1001, 'silent');
+      if (!playerId) continue;
+      this.unseat(ws, 1001, 'silent');
+      this.dispatch({ type: 'disconnect', id: playerId, at: last });
     }
     this.reconcile();
     this.dispatch({ type: 'tick' });
@@ -193,9 +197,8 @@ export class Room extends DurableObject<Env> {
   private schedule(): void {
     if (!this.state) return;
     const now = Date.now();
-    const playing = this.state.phase !== 'lobby' && this.state.phase !== 'final';
     const seated = this.open().some((ws) => this.attachment(ws).playerId);
-    const checkup = seated ? now + (playing ? SILENT / 2 : SILENT) : Infinity;
+    const checkup = seated ? now + CHECK_EVERY : Infinity;
     void this.ctx.storage.setAlarm(Math.max(now, Math.min(nextWake(this.state, durations(this.env), now), checkup)));
   }
 

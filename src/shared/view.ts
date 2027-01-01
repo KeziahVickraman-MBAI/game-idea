@@ -19,6 +19,8 @@ export interface RoundView {
   /** Missing during the mode card, so nobody gets a head start. */
   text?: string;
   participants: string[];
+  /** Who still has something to do: everyone when answering, only those in the Bluff circle when guessing. */
+  active: string[];
   lockedIn: string[];
   yourAnswer?: string;
   guessItems?: { slot: number; text: string; guess: string | null }[];
@@ -70,14 +72,16 @@ export function viewFor(s: RoomState, playerId: string, now: number): RoomView {
   } else if (r && s.phase !== 'lobby') {
     const input = s.phase === 'answering' || s.phase === 'guessing';
     const seats = s.players.map((p) => p.id).filter((id) => r.participants.includes(id));
+    const active = s.phase === 'guessing' ? seats.filter((id) => r.circle.includes(id)) : seats;
     view.round = {
       index: s.rounds.length - 1,
       total: ROUND_MODES.length,
       mode: r.mode,
       double: r.double,
       participants: seats,
+      active,
       // Seat order, so neither list hints at who sits where in the Bluff circle.
-      lockedIn: input ? seats.filter((id) => (s.phase === 'answering' || r.circle.includes(id)) && isDone(s, r, id)) : [],
+      lockedIn: input ? active.filter((id) => isDone(s, r, id)) : [],
     };
     if (s.phase !== 'modeCard') view.round.text = r.prompt.text;
     if (r.answers[playerId] !== undefined) view.round.yourAnswer = r.answers[playerId];

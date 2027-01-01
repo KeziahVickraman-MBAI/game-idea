@@ -71,7 +71,7 @@ describe('a full game', () => {
     expect(modes).toEqual(['match', 'hide', 'match', 'bluff', 'match', 'hide', 'bluff']);
     expect(ROUND_MODES).toEqual(modes);
     expect(s.phase).toBe('final');
-    expect(s.metrics).toEqual(['games_started', 'games_finished']);
+    expect(s.metrics).toEqual(['games_started', 'games_finished', 'rooms_finished']);
     expect(new Set(s.state.rounds.map((r) => r.prompt.id)).size).toBe(7);
     const v = s.view('p0');
     expect(v.final!.ranking).toHaveLength(n);
@@ -400,4 +400,74 @@ describe('random play', () => {
       }
     }
   }, 60_000);
+});
+
+describe('the numbers we keep', () => {
+  const finish = (s: Sim) => { s.toRound(6); s.playToReveal(); s.next(); s.wait(5000); expect(s.phase).toBe('final'); };
+  const count = (s: Sim, name: string) => s.metrics.filter((m) => m === name).length;
+  const played = () => { const s = new Sim(3); s.start(); finish(s); return s; };
+  it('counts a room once however many games it plays', () => {
+    const s = played();
+    for (let i = 0; i < 3; i++) { s.wait(20_000); s.start(); finish(s); }
+    expect([count(s, 'games_finished'), count(s, 'rooms_finished'), count(s, 'games_replayed'), count(s, 'groups_replayed')]).toEqual([4, 1, 3, 1]);
+  });
+  it('does not call it straight away after 10 minutes, or the same group when most are new', () => {
+    const late = played();
+    late.wait(10 * 60_000 + 1);
+    late.start();
+    expect(count(late, 'groups_replayed')).toBe(0);
+    const other = played();
+    for (const id of ['p1', 'p2']) other.do(id, { type: 'leave' });
+    other.join('p8');
+    other.join('p9');
+    other.start();
+    expect(count(other, 'groups_replayed')).toBe(0);
+  });
+  it('does not count a game that was cut short', () => {
+    const s = new Sim(3);
+    s.start();
+    s.drop('p2');
+    expect(s.do('p0', { type: 'end' })).toBeUndefined();
+    s.connect('p2');
+    s.start();
+    expect([count(s, 'rooms_finished'), count(s, 'groups_replayed')]).toEqual([0, 0]);
+  });
+  it('counts a past guest as a host only when they open a new room', () => {
+    const s = new Sim();
+    const join = (id: string) => s.send({ type: 'join', id, token: `t-${id}`, name: id, returning: true });
+    join('a');
+    expect(count(s, 'guests_who_hosted')).toBe(1);
+    s.do('a', { type: 'leave' });
+    join('b');
+    expect(count(s, 'guests_who_hosted')).toBe(1);
+  });
+});
+
+describe('Hide prompts over many games', () => {
+  it.each([3, 4, 5, 6, 7, 8])('never has a list much shorter than the %i people playing', (n) => {
+    const s = new Sim(n);
+    for (let game = 0; game < 5; game++) {
+      s.start();
+      s.toRound(6);
+      const hides = s.state.rounds.filter((r) => r.mode === 'hide').map((r) => r.prompt);
+      expect(new Set(hides.map((p) => p.id)).size).toBe(2);
+      for (const p of hides) expect(p.accepted!.length / n, `${p.text}, game ${game + 1}`).toBeGreaterThanOrEqual(1.25);
+      s.playToReveal();
+      s.next();
+      s.wait(5000);
+    }
+  });
+});
+
+describe('a phone that fell silent', () => {
+  it('is replaced as host 10s after it was last heard, not after it was noticed', () => {
+    const s = new Sim(3);
+    const last = s.now;
+    s.wait(8000);
+    s.send({ type: 'disconnect', id: 'p0', at: last });
+    s.wait(1999);
+    expect(s.state.hostId).toBe('p0');
+    s.wait(1);
+    expect(s.state.hostId).toBe('p1');
+  });
 });

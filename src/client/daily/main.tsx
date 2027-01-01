@@ -10,7 +10,7 @@ import { trackViewport } from '../lib/viewport';
 import { ModeArt, MODES } from '../party/art';
 import { MuteButton, Title } from '../party/ui';
 
-interface Today { day: string; prompts: { id: string; mode: Mode; text: string }[] }
+interface Today { day: string; endsAt: number; now: number; yesterday: string | null; prompts: { id: string; mode: Mode; text: string }[] }
 type Problem = 'load' | 'closed' | 'slow' | 'send' | 'empty' | null;
 
 const DRAFT = 'daily-draft';
@@ -22,6 +22,19 @@ function readDraft(day: string): string[] {
     if (saved.day === day && Array.isArray(saved.answers) && saved.answers.length === 5) return saved.answers.map(String);
   } catch { /* no draft */ }
   return ['', '', '', '', ''];
+}
+
+/** Counts from the time the server said was left, so a wrong clock on this device does not matter. */
+function Closes({ ms }: { ms: number }) {
+  const [end] = useState(() => performance.now() + ms);
+  const minutes = () => Math.max(0, Math.ceil((end - performance.now()) / 60_000));
+  const [left, setLeft] = useState(minutes);
+  useEffect(() => {
+    const id = setInterval(() => setLeft(minutes()), 15_000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- minutes() only reads end
+  }, [end]);
+  return <>New prompts in {Math.floor(left / 60)}h {String(left % 60).padStart(2, '0')}m.</>;
 }
 
 function Daily({ today, reload }: { today: Today; reload: () => void }) {
@@ -103,7 +116,8 @@ function Daily({ today, reload }: { today: Today; reload: () => void }) {
           {at > 0 && <button type="button" class="link plain" onClick={() => setAt(at - 1)}>Back</button>}
           {!last && !cleanText(text) && <button type="button" class="link plain" onClick={() => setAt(at + 1)}>Skip this one</button>}
         </p>
-        <p class="daily-date">{dayLabel(today.day)}. One go a day, same five for everyone.</p>
+        <p class="daily-date">{dayLabel(today.day)}. One go a day, same five for everyone. <Closes ms={today.endsAt - today.now} /></p>
+        {at === 0 && today.yesterday && <p class="daily-date"><a href={`/daily/results?day=${today.yesterday}`}>See yesterday’s final result</a></p>}
       </main>
     </>
   );

@@ -31,6 +31,8 @@ export const DURATIONS = {
   /** A player who dropped this recently still holds up an early finish. */
   blink: 5000,
   expire: 24 * 3_600_000,
+  /** Starting again within this long of the final screen is "straight away". */
+  again: 10 * 60_000,
 };
 export type Durations = typeof DURATIONS;
 
@@ -70,12 +72,17 @@ export interface RoomState {
   players: Player[];
   rounds: Round[];
   usedPrompts: string[];
+  /** What this room has already been counted for, so each happens once. */
+  counted: { opened?: true; finished?: true; replayed?: true };
+  /** When the last game ran its full course. Null if it was cut short. */
+  completedAt: number | null;
 }
 
 export type RoomEvent =
   | { type: 'join'; id: string; token: string; name: string; returning: boolean }
   | { type: 'connect'; id: string }
-  | { type: 'disconnect'; id: string }
+  /** `at` is when the phone was last heard from, if that was earlier. */
+  | { type: 'disconnect'; id: string; at?: number }
   | { type: 'intent'; id: string; intent: Intent }
   | { type: 'tick' };
 
@@ -91,7 +98,7 @@ export interface Reduced { state: RoomState; changed: boolean; metrics: string[]
 export function createRoom(code: string, now: number): RoomState {
   return {
     code, lastActivity: now, phase: 'lobby', startedAt: now, endsAt: null, paused: null,
-    hostId: null, players: [], rounds: [], usedPrompts: [],
+    hostId: null, players: [], rounds: [], usedPrompts: [], counted: {}, completedAt: null,
   };
 }
 
@@ -128,7 +135,7 @@ function apply(s: RoomState, event: RoomEvent, ctx: Context, metrics: string[]):
     }
     case 'disconnect': {
       const p = byId(s, event.id);
-      if (p?.connected) Object.assign(p, { connected: false, disconnectedAt: ctx.now });
+      if (p?.connected) Object.assign(p, { connected: false, disconnectedAt: Math.min(event.at ?? ctx.now, ctx.now) });
       return;
     }
     case 'intent':
@@ -147,7 +154,8 @@ function join(s: RoomState, e: RoomEvent & { type: 'join' }, ctx: Context, metri
   }
   const taken = new Set(seated().map((p) => p.seat));
   const seat = Array.from({ length: MAX_PLAYERS }, (_, i) => i).find((i) => !taken.has(i))!;
-  if (!s.players.length && e.returning) metrics.push('guests_who_hosted');
+  if (!s.counted.opened && e.returning) metrics.push('guests_who_hosted');
+  s.counted.opened = true;
   s.players.push({
     id: e.id, token: e.token, name: uniqueName(name, s.players.map((p) => p.name)), seat,
     connected: true, connectedSince: ctx.now, disconnectedAt: 0, left: false,
@@ -182,6 +190,11 @@ function intent(s: RoomState, id: string, i: Intent, ctx: Context, metrics: stri
       if (online(s).length < MIN_PLAYERS) return 'needPlayers';
       metrics.push('games_started');
       if (s.phase === 'final') metrics.push('games_replayed');
+      if (!s.counted.replayed && s.completedAt !== null && ctx.now - s.completedAt <= ctx.durations.again && sameGroup(s)) {
+        s.counted.replayed = true;
+        metrics.push('groups_replayed');
+      }
+      s.completedAt = null;
       s.players = s.players.filter((p) => !p.left);
       s.rounds = [];
       beginRound(s, ctx);
@@ -252,6 +265,12 @@ function intent(s: RoomState, id: string, i: Intent, ctx: Context, metrics: stri
       enter(s, 'final', null, ctx);
       return;
   }
+}
+
+/** More than half of the people here also played the last game. */
+function sameGroup(s: RoomState): boolean {
+  const here = online(s);
+  return here.filter((p) => s.rounds.some((r) => r.participants.includes(p.id))).length * 2 > here.length;
 }
 
 function enter(s: RoomState, phase: Phase, length: number | null, ctx: Context) {
@@ -337,6 +356,9 @@ function advance(s: RoomState, ctx: Context, metrics: string[]) {
       else {
         enter(s, 'final', null, ctx);
         metrics.push('games_finished');
+        s.completedAt = ctx.now;
+        if (!s.counted.finished) metrics.push('rooms_finished');
+        s.counted.finished = true;
       }
       break;
     default:
@@ -370,7 +392,9 @@ function beginRound(s: RoomState, ctx: Context) {
 }
 
 function choosePrompt(s: RoomState, mode: Mode, players: number, ctx: Context): Prompt {
-  const all = ctx.bank[mode];
+  // A Hide list shorter than this leaves too few places to hide. Better to repeat one that fits.
+  const roomy = ctx.bank[mode].filter((p) => mode !== 'hide' || (p.accepted?.length ?? 0) >= players * 1.25);
+  const all = roomy.length >= 2 ? roomy : ctx.bank[mode];
   let pool = all.filter((p) => !s.usedPrompts.includes(p.id));
   if (!pool.length) {
     // Every prompt has been seen. Start over, but not with one from this game.

@@ -163,6 +163,22 @@ describe('thresholds, checked on the raw page', () => {
     await submit(50, five('call 555 010 9999'));
     expect(await env.DB.prepare("SELECT 1 FROM hidden_answer WHERE key LIKE '%555%'").first()).toBeNull();
   });
+  it('explains a day with enough people but too few answers on one prompt', async () => {
+    for (let i = 1; i <= 32; i++) await submit(i, ['phone', 'phone', 'phone', 'phone', i <= 20 ? 'phone' : '']);
+    const open = await results(1);
+    expect(open).toContain('32 people have played');
+    expect(open).not.toContain('one of the first');
+    expect(open).toContain('100%');
+    expect(await results(1, NOON + 24 * H, `?day=${DAY}`)).not.toContain('too few for percentages');
+  });
+  it('offers yesterday\'s final result before today is played, only to those who have one', async () => {
+    await submit(1, five('phone'));
+    const next = NOON + 24 * H;
+    expect(await results(1, next)).toContain(`/daily/results?day=${DAY}`);
+    expect(await results(2, next)).not.toContain(`/daily/results?day=${DAY}`);
+    const api = async (player: number) => ((await (await call('/api/daily', { player, now: next })).json()) as { yesterday: string | null }).yesterday;
+    expect([await api(1), await api(2)]).toEqual([DAY, null]);
+  });
   it('escapes what players type', async () => {
     await submit(1, five('<img src=x onerror=1>'));
     const html = await results(1);
@@ -186,6 +202,10 @@ describe('archive', () => {
     expect(html).not.toMatch(/\d+%/);
     expect(await (await call('/sitemap.xml', { now: next })).text()).not.toContain(DAY);
     expect(await (await call('/archive', { now: next })).text()).toContain(`/archive/${DAY}`);
+  });
+  it('keeps the index out of search while every day is thin', async () => {
+    await crowd(1, 4, () => 'phone');
+    expect(await (await call('/archive', { now: NOON + 24 * H })).text()).toContain('noindex');
   });
   it('shows a full day without anyone\'s private answers', async () => {
     await crowd(1, 40, (i) => (i === 1 ? 'only me' : 'phone'));

@@ -1,6 +1,6 @@
 import { BRAND } from '../../shared/brand';
 import {
-  addDays, buildProfile, dailyScore, dayLabel, firstLine, MIN_CROWD, shareText, type PastAnswer,
+  buildProfile, dailyScore, dayLabel, firstLine, MIN_CROWD, shareText, type PastAnswer,
 } from '../../shared/daily';
 import { adUnit, type Ads } from '../ads';
 import type { Day, PromptResult } from '../daily';
@@ -16,9 +16,9 @@ export const dailyGame = (canonical: string): Html => gameShell({
 const MODE = { match: 'Match', hide: 'Hide', bluff: 'Bluff' } as const;
 const percent = (n: number, of: number) => Math.round((100 * n) / of);
 
-/** What everyone said to one prompt. Used by results and archive pages alike. */
-export function crowdList(r: PromptResult): Html {
-  if (r.answers < MIN_CROWD) return html``;
+/** What everyone said to one prompt. `day` is how many played that day. Used by results and archive pages alike. */
+export function crowdList(r: PromptResult, day: number): Html {
+  if (r.answers < MIN_CROWD) return day >= MIN_CROWD ? html`<p>Too few people answered this one to show numbers.</p>` : html``;
   if (!r.popular.length) return html`<p>No answer came up 5 times, so there is nothing to show.</p>`;
   return html`<ul class="crowd-list">${r.popular.map((a) => {
     const p = percent(a.count, r.answers);
@@ -46,13 +46,23 @@ export interface ResultsPage {
   closed: boolean;
   now: number;
   endsAt: number;
-  playedYesterday: boolean;
+  /** The day before, if they played it. */
+  yesterday: string | null;
   origin: string;
   ads: Ads | null;
 }
 
 /** Results are worth an ad only when there are real numbers to read. */
 export const hasNumbers = (results: PromptResult[]): boolean => results.every((r) => r.answers >= MIN_CROWD);
+
+const yesterdayLink = (day: string | null) => day && html`<p><a href="/daily/results?day=${day}">See yesterday’s final result</a></p>`;
+
+/** Why there is no score yet. Plenty of people can play while one prompt is mostly skipped. */
+function waiting(players: number, closed: boolean): string {
+  if (players < MIN_CROWD) return `${firstLine(players, closed)}${closed ? '' : ` Scores open at ${MIN_CROWD} answers.`}`;
+  return closed ? `${players} people played, but one prompt never reached ${MIN_CROWD} answers, so there’s no total.`
+    : `${players} people have played. Your total opens once every prompt has ${MIN_CROWD} answers.`;
+}
 
 export function dailyResults(p: ResultsPage): Html {
   const rounds = p.results.map((r) => ({
@@ -67,29 +77,29 @@ export function dailyResults(p: ResultsPage): Html {
     html`<h1>${scored ? html`${total} <small>out of 500${p.closed ? '' : ' so far'}</small>` : p.closed ? 'Final results' : 'Answers in'}</h1>
 <p class="lede">${dayLabel(p.day.day)}. ${scored
   ? p.closed ? 'Final. These numbers won’t change.' : `${p.day.players} people have played. Numbers move until the day closes.`
-  : firstLine(p.day.players, p.closed)}${!scored && !p.closed ? html` Scores open at ${MIN_CROWD} answers.` : ''}</p>
+  : waiting(p.day.players, p.closed)}</p>
 <div class="results-list">${p.results.map((r, i) => html`<section class="result ${r.prompt.mode}">
 <p class="result-mode">${MODE[r.prompt.mode]}${rounds[i]!.score === null ? '' : html`<strong>${rounds[i]!.score}</strong>`}</p>
-<h2>${r.prompt.text}</h2>${mineLine(r)}${crowdList(r)}${reportLink(p.day.day, r)}</section>`)}</div>
+<h2>${r.prompt.text}</h2>${mineLine(r)}${crowdList(r, p.day.players)}${reportLink(p.day.day, r)}</section>`)}</div>
 ${profile && html`<section class="profile"><h2>How you think: ${profile.title}</h2><ul>${profile.facts.map((f) => html`<li>${f}</li>`)}</ul><p>Just for fun, from your own answers. It isn’t psychology.</p></section>`}
 <div class="results-actions"><button class="button js-only" type="button" data-copy="${shareText(p.day.day, rounds, p.closed, p.origin)}">Copy result</button>
 <p class="note" role="status" data-copy-note></p>
 ${p.closed ? html`<p><a href="/daily">Play today’s daily</a></p>`
   : html`<p data-countdown="${p.endsAt - p.now}">New prompts at 00:00 UTC.</p>
-${p.playedYesterday && html`<p><a href="/daily/results?day=${addDays(p.day.day, -1)}">See yesterday’s final result</a></p>`}`}</div>${adUnit(p.ads)}`,
+${yesterdayLink(p.yesterday)}`}</div>${adUnit(p.ads)}`,
   );
 }
 
-export const notPlayed = (closed: boolean): Html => sitePage(
+export const notPlayed = (closed: boolean, yesterday: string | null): Html => sitePage(
   { title: `Daily results | ${BRAND}`, noindex: true, description: 'Play the five daily prompts to see how your answers compare.' },
   closed
     ? html`<h1>You didn’t play that day</h1><p>Finished days are in the archive.</p><p><a class="button" href="/archive">Open the archive</a></p>`
-    : html`<h1>Play first, then peek</h1><p>Results open once you’ve answered today’s five prompts.</p><p><a class="button" href="/daily">Play the daily</a></p>`,
+    : html`<h1>Play first, then peek</h1><p>Results open once you’ve answered today’s five prompts.</p><p><a class="button" href="/daily">Play the daily</a></p>${yesterdayLink(yesterday)}`,
 );
 
-export function archiveIndex(days: { day: string; players: number }[], canonical: string): Html {
+export function archiveIndex(days: { day: string; players: number; thin: boolean }[], canonical: string): Html {
   return sitePage(
-    { title: `Daily archive | ${BRAND}`, canonical, noindex: !days.length, description: 'Every finished daily, with the prompts and the real answers people gave. Nothing here is made up.' },
+    { title: `Daily archive | ${BRAND}`, canonical, noindex: days.every((d) => d.thin), description: 'Every finished daily, with the prompts and the real answers people gave. Nothing here is made up.' },
     html`<h1>Archive</h1>${days.length
       ? html`<p class="lede">Every finished daily and what people really said.</p><ul class="day-list">${days.map((d) => html`<li><a href="/archive/${d.day}">${dayLabel(d.day)}</a> <span>${d.players} ${d.players === 1 ? 'player' : 'players'}</span></li>`)}</ul>`
       : html`<p class="lede">No finished days yet.</p><p>Each daily appears here once it closes at 00:00 UTC, with the answers real players gave.</p><p><a class="button" href="/daily">Play today’s daily</a></p>`}`,
@@ -97,20 +107,21 @@ export function archiveIndex(days: { day: string; players: number }[], canonical
 }
 
 /** A day earns a place in search with a real crowd and a note written by a person. */
-export const isThin = (day: { players: number }, note: string | undefined): boolean => day.players < MIN_CROWD || !note;
+export const isThin = (day: { players: number; full: boolean }, note: string | undefined): boolean => day.players < MIN_CROWD || !day.full || !note;
 
 export function archiveDay(day: Day, results: PromptResult[], note: string | undefined, canonical: string, offered: Ads | null): Html {
-  const ads = isThin(day, note) ? null : offered;
+  const thin = isThin({ ...day, full: hasNumbers(results) }, note);
+  const ads = thin ? null : offered;
   return sitePage(
     {
       ads,
-      title: `${dayLabel(day.day)} results | ${BRAND}`, canonical, noindex: isThin(day, note),
+      title: `${dayLabel(day.day)} results | ${BRAND}`, canonical, noindex: thin,
       description: `What ${day.players} people answered to the five prompts on ${dayLabel(day.day)}, with final results.`,
     },
     html`<h1>${dayLabel(day.day)}</h1>
 <p class="lede">${day.players < MIN_CROWD ? firstLine(day.players, true) : `Final results from ${day.players} people.`}</p>
 ${note && html`<section class="editor-note"><h2>What surprised us</h2><p>${note}</p></section>`}
-<div class="results-list">${results.map((r, i) => html`<section class="result ${r.prompt.mode}"><p class="result-mode">${MODE[r.prompt.mode]}</p><h2>${r.prompt.text}</h2>${crowdList(r)}${reportLink(day.day, r)}</section>${i === 1 || i === 3 ? adUnit(ads) : ''}`)}</div>
+<div class="results-list">${results.map((r, i) => html`<section class="result ${r.prompt.mode}"><p class="result-mode">${MODE[r.prompt.mode]}</p><h2>${r.prompt.text}</h2>${crowdList(r, day.players)}${reportLink(day.day, r)}</section>${i === 1 || i === 3 ? adUnit(ads) : ''}`)}</div>
 <p><a href="/archive">All finished days</a></p>`,
   );
 }

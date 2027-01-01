@@ -60,7 +60,7 @@ export function Reveal(screen: Screen) {
     else if (b.kind === 'gather') play('whoosh');
     else if (b.kind === 'flip') play('flip', b.index);
     else if (b.kind === 'answer') play('whoosh');
-    else if (b.kind === 'guesses') play('drum');
+    else if (b.kind === 'guesses' || b.kind === 'hold') play('drum');
     else if (b.kind === 'author') play('ta');
     else if (b.kind === 'crash') {
       collide(b.index);
@@ -123,6 +123,7 @@ function MatchReveal({ view, net, result, progress }: Screen & { result: MatchSu
   const faceUp = shown.filter((b) => b.kind === 'card').length;
   const landed = done ? result.groups.length : shown.filter((b) => b.kind === 'land').length;
   const gathering = shown.some((b) => b.kind === 'gather');
+  const holding = shown.at(-1)?.kind === 'hold';
   const root = useRef<HTMLDivElement>(null);
   const merging = done && isHost(view) && result.groups.length > 1;
   const [picked, setPicked] = useState<string | null>(null);
@@ -148,7 +149,7 @@ function MatchReveal({ view, net, result, progress }: Screen & { result: MatchSu
   };
 
   return (
-    <div ref={root} class="match-board">
+    <div ref={root} class={`match-board${holding ? ' holding' : ''}`}>
       <ul class="groups">
         {groups.map((g) => {
           const biggest = landed === result.groups.length && g === result.groups.at(-1) && g.members.length > 1;
@@ -177,7 +178,7 @@ function MatchReveal({ view, net, result, progress }: Screen & { result: MatchSu
         })}
       </ul>
       {landed < result.groups.length && (
-        <ul class={`pile${gathering ? ' gathering' : ''}`}>
+        <ul class={`pile${holding ? ' holding' : gathering ? ' gathering' : ''}`}>
           {pile.filter((m) => m.group >= landed).map((m) => {
             const up = order.indexOf(m.playerId) < faceUp;
             return (

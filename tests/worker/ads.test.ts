@@ -65,6 +65,18 @@ describe('ads switched on', () => {
   });
 });
 
+describe('before approval', () => {
+  it('serves ads.txt and the privacy section once the publisher id is set, with ads still off', async () => {
+    const vars = { ...ON, ADS_ENABLED: 'false' };
+    expect((await get('/ads.txt', vars)).html).toContain('pub-0000000000000000');
+    expect((await get('/privacy', vars)).html).toContain('Third-party vendors, including Google');
+    for (const ADSENSE_CLIENT of ['', '"><script>']) {
+      expect((await get('/ads.txt', { ...ON, ADSENSE_CLIENT })).status).toBe(404);
+      expect((await get('/privacy', { ...ON, ADSENSE_CLIENT })).html).not.toContain('Third-party vendors');
+    }
+  });
+});
+
 describe('ads switched off', () => {
   it.each([[{}], [{ ...ON, ADS_ENABLED: 'false' }], [{ ...ON, ADSENSE_CLIENT: '' }], [{ ...ON, ADSENSE_CLIENT: '"><script>' }]])('%j leaves no trace', async (vars) => {
     for (const path of ['/', '/how-to-play', '/daily/results', '/archive/2028-03-10']) {
@@ -72,6 +84,5 @@ describe('ads switched off', () => {
       expect(html, path).not.toMatch(AD);
       expect(csp, path).toContain("script-src 'self';");
     }
-    expect((await get('/ads.txt', vars as Record<string, string>)).status).toBe(404);
   });
 });

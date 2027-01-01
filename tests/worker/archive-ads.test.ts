@@ -19,6 +19,10 @@ describe('archive ads', () => {
   it('do not appear without a note or a crowd, or without a slot id', () => {
     expect(archiveDay(day(40), results, undefined, 'https://x.test', adsFor(on, 'archive')).text).not.toContain('<ins ');
     expect(archiveDay(day(10), results, 'Note', 'https://x.test', adsFor(on, 'archive')).text).not.toContain('<ins ');
+    const skipped = results.map((r) => ({ ...r, answers: 29, popular: [] }));
+    const quiet = archiveDay(day(40), skipped, 'Note', 'https://x.test', adsFor(on, 'archive')).text;
+    expect(quiet).not.toContain('<ins ');
+    expect(quiet).toContain('noindex');
     expect(adsFor(on, 'home')).toBeNull();
     expect(adsFor({ ...on, ADS_ENABLED: 'TRUE ' } as Env, 'archive')).toBeNull();
   });

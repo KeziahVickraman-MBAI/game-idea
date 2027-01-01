@@ -14,7 +14,9 @@ export function adsFor(env: Env, where: AdPage): Ads | null {
   return { client: env.ADSENSE_CLIENT, slot, nonce: btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))) };
 }
 
-export const adsOn = (env: Env): boolean => env.ADS_ENABLED === 'true' && /^ca-pub-\d{16}$/.test(env.ADSENSE_CLIENT);
+/** A publisher id is set. Google checks ads.txt and the privacy page before it approves a site. */
+export const adsPlanned = (env: Env): boolean => /^ca-pub-\d{16}$/.test(env.ADSENSE_CLIENT);
+export const adsOn = (env: Env): boolean => env.ADS_ENABLED === 'true' && adsPlanned(env);
 
 /** One manual unit. Space is held by CSS, and an unfilled unit folds away. */
 export const adUnit = (ads: Ads | null): Html | null => ads && html`<aside class="ad" aria-label="Advertisements"><p>Advertisements</p>

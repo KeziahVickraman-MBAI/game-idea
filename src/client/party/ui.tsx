@@ -64,7 +64,7 @@ export function Timer({ view, net, length }: Screen & { length: number }) {
   const low = seconds <= 5;
   useEffect(() => { if (low && seconds > 0 && !view.paused) play('tick'); }, [low, seconds, view.paused]);
   return (
-    <div class={`timer${low ? ' low' : ''}`}>
+    <div class={`timer${low ? ' low' : ''}`} style={{ visibility: view.paused ? 'hidden' : 'visible' }}>
       <span class="timer-number" role="timer" aria-label={`${seconds} seconds left`}>{seconds}</span>
       <span class="timer-track" aria-hidden="true"><i style={{ transform: `scaleX(${Math.min(1, seconds / length)})` }} /></span>
       <span class="sr-only" aria-live="assertive">{seconds === 5 ? '5 seconds left' : ''}</span>

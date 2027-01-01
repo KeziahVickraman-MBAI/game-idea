@@ -26,7 +26,9 @@ function App({ code }: { code: string }) {
   const { view, status } = net;
   const hosting = view?.hostId === view?.you;
   const phase = view?.phase;
+  const alone = phase === 'lobby' && hosting && view?.players.length === 1;
   useEffect(() => { if (phase === 'final' && !hosting) guestHistory.mark(); }, [phase, hosting]);
+  useEffect(() => { if (alone) guestHistory.settle(); }, [alone]);
 
   // Phase names drive the page colour, so a mode is recognisable before anything is read.
   const mode = view?.round && phase !== 'scores' ? view.round.mode : 'base';
@@ -47,7 +49,7 @@ function App({ code }: { code: string }) {
   if (status === 'left') return <Message title="You left" body="Thanks for playing." />;
   const banner = lost && <p class="banner" role="status">Reconnecting…</p>;
   if (status === 'join') return <>{banner}<div class="corner"><MuteButton /></div><Join net={net} code={code} /></>;
-  if (!view) return <main class="message">{lost ? <Title>Trying to reach the room…</Title> : <p class="sr-only">Loading</p>}</main>;
+  if (!view) return <main class="message">{lost ? <><Title>Trying to reach the room…</Title><p>Check your signal. This keeps trying, and opens the room as soon as it can.</p><button type="button" class="button" onClick={net.retry}>Try now</button><a class="link" href="/">Back to the start</a></> : <p class="sr-only">Loading</p>}</main>;
 
   const screen = { view, net };
   const key = `${phase}-${view.round?.index ?? ''}`;

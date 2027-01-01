@@ -58,6 +58,20 @@ test('eight people with the longest names and answers fit every screen', async (
   await closeAll(seats);
 });
 
+test('a short name is never clipped beside a long one in a Bluff accusation', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  // From our own address, or the fonts would not load and every width would be wrong.
+  await page.goto('/about');
+  const long = 'AnaWWWWWWWWWWWW0';
+  const person = (n: string) => `<span class="person"><svg class="avatar" width="28" height="28"></svg><span class="person-name">${n}</span></span>`;
+  const row = (by: string, guess: string) => `<li class="wrong">${person(by)}<span class="says">says</span>${person(guess)}<b class="mark">Nope</b></li>`;
+  await page.setContent(`<link rel="stylesheet" href="/assets/style.css"><body class="game"><div id="app"><main class="reveal"><ul class="accusations">${row(long, 'You') + row('You', long) + row(long, long)}</ul></main></div>`);
+  await expect(page.locator('.accusations')).toHaveCSS('display', 'grid');
+  expect(await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some((f) => f.status === 'loaded'); })).toBe(true);
+  const clipped = await page.locator('.person-name').evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+  expect(clipped).toEqual([]);
+});
+
 test('with eight players on a small phone, each Hide card is on screen when it flips', async ({ browser }) => {
   const { seats } = await openRoom(browser, 8);
   const page = seats[0]!.page;

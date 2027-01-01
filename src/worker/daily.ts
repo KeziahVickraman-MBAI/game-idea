@@ -51,6 +51,12 @@ export async function hasPlayed(env: Env, day: string, player: string | null): P
   return (await env.DB.prepare('SELECT 1 FROM daily_play WHERE day = ? AND player = ?').bind(day, player).first()) !== null;
 }
 
+/** The day before, if this player has a final result there. */
+export async function yesterdayOf(env: Env, today: string, player: string | null): Promise<string | null> {
+  const day = addDays(today, -1);
+  return (await hasPlayed(env, day, player)) ? day : null;
+}
+
 export async function getDaily(request: Request, env: Env): Promise<Response> {
   const now = clock(env, request);
   const day = await openDay(env, dayOf(now));
@@ -58,6 +64,7 @@ export async function getDaily(request: Request, env: Env): Promise<Response> {
     day: day.day,
     endsAt: nextMidnight(now),
     now,
+    yesterday: await yesterdayOf(env, day.day, playerOf(request)),
     prompts: day.prompts.map(({ id, mode, text }) => ({ id, mode, text })),
   });
   // The id comes before the answers do, so a resend after lost signal is still one player.
@@ -178,10 +185,11 @@ export async function historyOf(env: Env, player: string): Promise<PastAnswer[]>
 }
 
 /** Closed days that someone played, newest first. */
-export async function closedDays(env: Env, today: string): Promise<{ day: string; players: number }[]> {
-  const rows = await env.DB.prepare('SELECT day, players FROM daily_day WHERE day < ? AND players > 0 ORDER BY day DESC LIMIT 400')
-    .bind(today).all<{ day: string; players: number }>();
-  return rows.results;
+export async function closedDays(env: Env, today: string): Promise<{ day: string; players: number; full: boolean }[]> {
+  const rows = await env.DB.prepare(`SELECT day, players, (SELECT COUNT(*) FROM daily_total t WHERE t.day = d.day AND t.answers >= ${MIN_CROWD}) AS ready
+    FROM daily_day d WHERE day < ? AND players > 0 ORDER BY day DESC LIMIT 400`)
+    .bind(today).all<{ day: string; players: number; ready: number }>();
+  return rows.results.map((r) => ({ day: r.day, players: r.players, full: r.ready === 5 }));
 }
 
 /**

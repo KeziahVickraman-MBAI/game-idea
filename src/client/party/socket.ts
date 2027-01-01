@@ -114,8 +114,9 @@ export function useRoom(code: string): Connection {
   return { ...state, send, retry: () => open.current() };
 }
 
-/** Remembers that this browser has played in someone else's room, for the "later hosts" count. */
+/** Whether this browser was a guest first. Opening a room settles the question, so each guest counts once. */
 export const guestHistory = {
   played: () => store.get('guest') === '1',
-  mark: () => store.set('guest', '1'),
+  mark: () => { if (store.get('guest') === null) store.set('guest', '1'); },
+  settle: () => store.set('guest', 'done'),
 };

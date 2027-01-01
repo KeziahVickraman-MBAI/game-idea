@@ -160,3 +160,13 @@ describe('prompt files', () => {
     expect([BANK.match.length, BANK.hide.length, BANK.bluff.length]).toEqual([12, 10, 10]);
   });
 });
+
+describe('an answer between two known ones', () => {
+  const prompt = BANK.match.find((p) => p.id === 'm001')!;
+  const group = (...list: string[]) => groupAnswers(list.map((text) => ({ text })), prompt).map((g) => g.map((e) => e.text).sort()).sort();
+  it('never joins them, whatever order they arrive in', () => {
+    for (const order of [['height', 'weight', 'eight'], ['eight', 'height', 'weight'], ['weight', 'eight', 'height']]) expect(group(...order)).toEqual([['eight'], ['height'], ['weight']]);
+    expect(group('eight', 'height', 'eight', 'weight')).toEqual([['eight', 'eight'], ['height'], ['weight']]);
+  });
+  it('still joins a typo of just one', () => expect(group('weight', 'weigth', 'height')).toEqual([['height'], ['weight', 'weigth']]));
+});

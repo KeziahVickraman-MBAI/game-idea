@@ -166,7 +166,7 @@ export function Final({ view, net }: Screen) {
   const winners = ranking.filter((e) => e.rank === 1);
   const here = view.players.filter((p) => p.connected && !p.left).length;
   const names = winners.map((w) => (w.id === view.you ? 'you' : plainName(view, w.id)));
-  const title = !winners.length || winners[0]!.score === 0 ? 'Nobody scored'
+  const title = !winners.length ? 'Ended early' : winners[0]!.score === 0 ? 'Nobody scored'
     : winners.length === 1 ? (winners[0]!.id === view.you ? 'You win!' : `${names[0]} wins!`)
       : winners.length === ranking.length ? 'Everyone ties!' : `${cap(names.join(' and '))} tie!`;
   const copy = async () => {
@@ -177,6 +177,7 @@ export function Final({ view, net }: Screen) {
     <main class="final">
       <div class="winners" ref={podium}>{winners.slice(0, 3).map((w) => <Avatar key={w.id} seat={find(view, w.id)?.seat ?? 0} size={winners.length > 1 ? 84 : 120} />)}</div>
       <Title>{title}</Title>
+      {!winners.length && <p class="how">No round was finished, so there are no scores.</p>}
       <ol class="table">
         {ranking.map((e) => (
           <li key={e.id} class={e.id === view.you ? 'you' : ''}>
@@ -197,7 +198,7 @@ export function Final({ view, net }: Screen) {
         </section>
       )}
       <footer class="actions">
-        <button type="button" class="button second" onClick={() => void copy()}>Copy result</button>
+        {winners.length > 0 && <button type="button" class="button second" onClick={() => void copy()}>Copy result</button>}
         <p class="note" role="status">{note}</p>
         {isHost(view) ? (
           <>

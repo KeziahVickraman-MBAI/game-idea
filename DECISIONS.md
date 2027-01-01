@@ -15,10 +15,10 @@ Made unattended. Newest at the bottom. Each one is cheap to reverse unless marke
 | 9 | Answers made only of emoji or symbols count. Invisible characters do not. | "🍕" is a real answer. |
 | 10 | Match answers that differ only by a space are equal ("lap top" = "laptop"). Typos include swapping two neighbouring letters. | Follows the intent of "strip punctuation" and "one typo". |
 | 11 | All aliases beyond the two in BUILD.md are mine. | They affect scores. Listed for your review in MORNING.md. |
-| 12 | For Hide, the prompt whose answer count best fits 1.5 to 3 times the players is chosen, unused ones first. | With 7 or 8 players only months and zodiac signs truly fit. Larger sets are drafted for review. |
+| 12 | For Hide, the prompt whose answer count best fits 1.5 to 3 times the players is chosen, unused ones first. A list under 1.25 times the players is never used while two roomier ones exist, even if that means a repeat in a later game. | With 7 or 8 players only months and zodiac signs truly fit. Larger sets are drafted for review. |
 | 13 | The 20s auto-advance starts when the reveal animation ends. A join by the host keeps it open at least 10s more. | With 8 Bluff answers the reveal itself lasts longer than 20s. The host can skip at any time. |
 | 14 | An input phase waits 5s for someone who just dropped before ending early. | A refresh should not cost you the round. |
-| 15 | Host leaving on purpose hands over at once. Losing signal waits the 10s. | Nothing to wait for. |
+| 15 | Host leaving on purpose hands over at once. Losing signal waits 10s from when the phone was last heard. A phone that goes silent without closing is noticed after 12 to 17s. | Nothing to wait for. |
 | 16 | The host can remove a player in the lobby and after a game, and can end a paused game. | Codes are short, so strangers can wander in, and a paused game needs a way out. |
 | 17 | In a full lobby a new player takes the seat of whoever has been offline longest. Mid-game, seats are kept. | Otherwise one dead phone blocks a seat all night. |
 | 18 | Room codes use 20 consonants. | They cannot spell words. |
@@ -35,10 +35,18 @@ Made unattended. Newest at the bottom. Each one is cheap to reverse unless marke
 | 29 | Answers sent after midnight UTC for the old day are refused with an explanation. | "Final" has to mean final. |
 | 30 | A day's prompts are stored the first time that day is opened. | Later edits to the prompt files cannot rewrite history. |
 | 31 | Daily prompts walk through the approved list in order. | Neighbouring days never repeat. With only 12 and 10 approved prompts, each comes back every 4 to 5 days. More approvals fix that. |
-| 32 | Archive days are `noindex` and left out of the sitemap until they have 30 players **and** a note in `content/notes.json`. | Notes must be human-written, so none exist yet. |
+| 32 | Archive days are `noindex` and left out of the sitemap until they have 30 players, 30 answers on every prompt **and** a note in `content/notes.json`. | Notes must be human-written, so none exist yet. |
 | 33 | Analytics are our own daily counters in D1. No outside service. | No account needed, and no ids stored. |
 | 34 | Today's answers, including on the report form, are shown only to browsers that have played today. My first version of the report test fetched the form without playing and so approved a leak. It was corrected. | "Play first, then peek." |
 | 35 | Errors are counted by kind and screen in our own table. No message text is kept. | A message can contain what a player typed. |
 | 36 | Ad pages get a per-request nonce policy and are not cached. Every other page keeps a policy that blocks Google's script outright. | The ad rule is enforced by the browser as well as by the templates. |
 | 37 | No ad on results until all five prompts have 30 answers, and none on thin archive days. | The spec says never on empty pages. |
 | 38 | `npm run dev` turns off wrangler's local data explorer. | It would otherwise be reachable from the same wifi with a forged Host header. |
+| 39 | `/ads.txt` and the advertising part of the privacy page appear as soon as `ADSENSE_CLIENT` is set, even with ads off. My earlier test demanded a 404 and was corrected. | Google checks both before approving, and your checklist adds them before turning ads on. |
+| 40 | The word filter also reads each daily answer as typed, and remembers wordings that hid a slur behind symbols. | "sh!t" becomes "sh t" once symbols are stripped, which looked clean. |
+| 41 | After 90 days, daily wordings that fewer than 5 people used are folded into one unnamed total. | A one-off answer could hold something personal. |
+| 42 | One IPv6 /64 counts as one address for rate limits. Codes nobody used are freed after 30 minutes. Reconnecting does not extend a room's 24 hours. | One home could otherwise make endless rooms, and a forgotten tab could keep one forever. |
+| 43 | An answer that is one typo from two different known answers joins neither. | "eight" was gluing "height" and "weight" together. The host can still join them. |
+| 44 | `groups_replayed` counts a room once, when most of the same people start again within 10 minutes of a game that ran to the end. `rooms_finished` counts a room once. | These are the numbers section 10 asks for. Game counts are kept too. |
+| 45 | Accepted, not fixed: a person who clears cookies can play the daily repeatedly, and five such plays can make an answer public. | The spec calls one-per-browser a light limit. The word filter, the report link and your review before writing a day's note are the other layers. No archive day is indexed or carries ads before you write its note. |
+| 46 | Accepted, not fixed: someone who guesses a live code can join its lobby, and a removed player can rejoin. | There are 160,000 codes and a rate limit on tries. The host can remove people. |

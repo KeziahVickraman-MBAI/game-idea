@@ -76,7 +76,7 @@ export function Answer({ view, net }: Screen) {
           <p class="sr-only" role="status">{locked ? 'Locked in. You can change it until time runs out.' : ''}</p>
         </form>
       ) : <p class="notice">You’re watching this one. You play from the next round.</p>}
-      <LockedIn view={view} ids={r.participants} />
+      <LockedIn view={view} ids={r.active} />
     </main>
   );
 }
@@ -101,6 +101,7 @@ export function Guess({ view, net }: Screen) {
         <>
           <p class="mode-tag"><ModeArt mode="bluff" size={28} />Answer {at + 1} of {items.length}</p>
           <Title key={at} className="guess-title">Who wrote this?</Title>
+          <p class="how asked">{r.text}</p>
           <blockquote class="quote">{item.text}</blockquote>
           <div class="suspects" role="group" aria-label="Who wrote this?">
             {r.participants.filter((id) => id !== view.you).map((id) => {
@@ -135,7 +136,7 @@ export function Guess({ view, net }: Screen) {
           <p class="how">{r.participants.includes(view.you) ? 'You didn’t send an answer, so you sit this one out.' : 'You play from the next round.'}</p>
         </>
       )}
-      <LockedIn view={view} ids={r.participants} />
+      <LockedIn view={view} ids={r.active} />
     </main>
   );
 }

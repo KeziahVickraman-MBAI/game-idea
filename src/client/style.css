@@ -92,7 +92,8 @@ label { font-weight: 800; }
 .game input::placeholder { color: #6b6384; opacity: 1; }
 .invite { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; }
 .invite .button, .invite .note { grid-column: 1 / -1; }
-.host-name { font-weight: 700; }
+/* Clears the tail of a Q in the code above. */
+.host-name { font-weight: 700; margin-top: 12px; }
 .qr { width: 7.5rem; border-radius: 16px; display: block; }
 .crowd { list-style: none; padding: 12px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 8px; }
 .crowd li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; animation: drop 0.4s var(--pop) backwards; }
@@ -136,6 +137,7 @@ label { font-weight: 800; }
 .locked li.ready { opacity: 1; transform: translateY(-5px) scale(1.12); }
 .quote { padding: 22px 18px; border-radius: 24px; background: var(--paper); color: var(--ink); font: 400 clamp(1.625rem, 7.5vw, 2.25rem)/1.15 var(--display); text-align: center; animation: slam 0.35s var(--pop) backwards; }
 .game .guess-title { font-size: 1.75rem; }
+.asked { margin: -6px 0 0; }
 .suspects { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .suspects button, .my-guesses button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 8px 12px; border: 0; border-radius: 18px; background: var(--veil); color: inherit; font-weight: 800; text-align: left; line-height: 1.15; }
 .suspects button span { min-width: 0; }
@@ -177,6 +179,9 @@ label { font-weight: 800; }
 .slip span { min-width: 0; }
 .slip.up { background: var(--paper); justify-content: flex-start; animation: turn 0.35s var(--pop) backwards; }
 .pile.gathering .slip { animation: wobble 0.5s infinite alternate; }
+.pile.holding .slip { animation: wobble 0.09s infinite alternate; transform: scale(1.04); }
+.match-board.holding .groups { opacity: 0.45; }
+.match-board .groups { transition: opacity 0.25s; }
 .pile.gathering .slip:nth-child(even) { animation-direction: alternate-reverse; }
 .merge { display: grid; justify-items: center; gap: 8px; font-weight: 700; text-align: center; }
 
@@ -204,12 +209,13 @@ label { font-weight: 800; }
 .bluff-stage { flex: 1; display: flex; flex-direction: column; gap: 14px; }
 .count { font-weight: 800; text-align: center; }
 .accusations { display: grid; gap: 8px; min-height: 124px; align-content: start; }
-.accusations li { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 14px; animation: drop 0.35s var(--pop) backwards; }
+/* Grid, not flex: a short name keeps its full width and only long ones give way. */
+.accusations li { display: grid; grid-template-columns: minmax(0, max-content) auto minmax(0, max-content) 1fr; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 14px; animation: drop 0.35s var(--pop) backwards; }
 .accusations li:nth-child(2) { animation-delay: 0.18s; }
 .accusations li:nth-child(3) { animation-delay: 0.36s; }
 .accusations .right { background: var(--mint); color: var(--ink); }
 .accusations .wrong { background: var(--veil); }
-.mark { margin-left: auto; font: 400 1.125rem/1 var(--display); }
+.mark { justify-self: end; font: 400 1.125rem/1 var(--display); }
 .culprit { display: grid; justify-items: center; gap: 10px; margin: auto 0; font: 400 1.75rem/1.1 var(--display); text-align: center; }
 .culprit > svg { animation: peek 0.7s infinite alternate; }
 .culprit.named > svg { animation: unmask 0.6s var(--pop) backwards; }
@@ -252,6 +258,12 @@ label { font-weight: 800; }
 [data-keyboard] .topbar, [data-keyboard] .answer .mode-tag, [data-keyboard] .answer .locked { display: none; }
 [data-keyboard] .game .prompt { font-size: 1.5rem; }
 [data-keyboard] .game main { gap: 8px; }
+/* Eight players on a short phone: names and who has locked in all stay on screen. */
+@media (max-height: 700px) {
+  .suspects { gap: 8px; }
+  .suspects button { min-height: 48px; padding: 4px 10px; }
+  .suspects .avatar { width: 32px !important; height: 32px !important; }
+}
 @media (max-height: 430px) {
   .game:has(.answer) .topbar, .answer .mode-tag, .answer .locked { display: none; }
   .game .prompt { font-size: 1.5rem; }
