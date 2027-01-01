@@ -188,6 +188,11 @@ label { font-weight: 800; }
 .flip-card:not(.down) .face.front { opacity: 1; transform: none; }
 .flip-card:not(.down) .face.back { opacity: 0; transform: rotateY(90deg); }
 .face b { font: 400 1.25rem/1.05 var(--display); }
+.face b.long { font-size: 0.9375rem; }
+.hide-board.many { gap: 8px 10px; }
+.many .flip-inner { height: clamp(3.9rem, 10vh, 7rem); }
+.many .flip-card { gap: 3px; }
+.flip-card, .groups > li { scroll-margin: 70px 0 150px; }
 .face small { font-size: 0.875rem; font-weight: 800; }
 .flip-card.safe .front { background: var(--sun); box-shadow: 0 0 0 5px var(--paper); }
 .flip-card.crash .front { background: var(--ink); color: var(--paper); clip-path: polygon(0 8%, 30% 0, 46% 12%, 70% 2%, 100% 10%, 94% 46%, 100% 88%, 66% 96%, 52% 86%, 26% 100%, 2% 90%, 7% 50%); }

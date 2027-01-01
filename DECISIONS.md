@@ -24,3 +24,6 @@ Made unattended. Newest at the bottom. Each one is cheap to reverse unless marke
 | 18 | Room codes use 20 consonants. | They cannot spell words. |
 | 19 | First person into a room is its host. | The creator lands there before the link exists for anyone else. |
 | 20 | Rate limits are per address: 10 rooms, 120 joins, 20 writes a minute. | A party or a school shares one address. |
+| 21 | Three players who all matched each other share "most in sync", and two can share the other awards. Wider ties give no award. | The strict version left many games with no awards at all. |
+| 22 | Tests use loopback only. Playing from a phone needs one click on the macOS firewall prompt for `workerd`. | The firewall is your setting, so it was not changed or worked around. |
+| 23 | Plain http from a non-localhost name is tested with a mapped host name in the browser. | Same conditions as a phone on home wifi, without needing the network. |

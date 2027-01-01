@@ -47,7 +47,15 @@ export function Reveal(screen: Screen) {
     });
   };
 
+  /** Keeps the action on screen when a small phone cannot fit every card. */
+  const follow = (selector: string) => {
+    const el = stage.current?.querySelector(selector);
+    el?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  };
+
   const onBeat = (b: Beat) => {
+    if (b.kind === 'flip' && result.mode === 'hide') follow(`[data-card="${result.cards[b.index]!.playerId}"]`);
+    if (b.kind === 'land') setTimeout(() => follow('.groups > :first-child'), 30);
     if (b.kind === 'card') play('pop', b.index);
     else if (b.kind === 'gather') play('whoosh');
     else if (b.kind === 'flip') play('flip', b.index);
@@ -200,7 +208,7 @@ function HideReveal({ view, result, progress }: { view: RoomView; result: HideSu
   if (!result.cards.length) return <p class="empty">Nobody answered. Too well hidden.</p>;
   return (
     <>
-      <ul class="hide-board">
+      <ul class={`hide-board${result.cards.length > 6 ? ' many' : ''}`}>
         {result.cards.map((c, i) => {
           const up = i < flipped;
           const state = !up ? 'down' : c.status === 'invalid' ? 'invalid' : crashed.has(c.answer) ? 'crash' : 'safe';
@@ -208,7 +216,7 @@ function HideReveal({ view, result, progress }: { view: RoomView; result: HideSu
             <li key={c.playerId} class={`flip-card ${state}`} data-card={c.playerId}>
               <div class="flip-inner">
                 <span class="face back" aria-hidden="true"><ModeArt mode="hide" size={44} /></span>
-                <span class="face front">{up && <><b>{c.text}</b><small>{{ safe: 'Safe', crash: 'Crash!', invalid: 'Not on the list', down: '' }[state]}</small></>}</span>
+                <span class="face front">{up && <><b class={c.text.length > 14 ? 'long' : ''}>{c.text}</b><small>{{ safe: 'Safe', crash: 'Crash!', invalid: 'Not on the list', down: '' }[state]}</small></>}</span>
               </div>
               <Person view={view} id={c.playerId} size={26} />
             </li>

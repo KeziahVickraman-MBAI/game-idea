@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { answerAll, closeAll, guessAll, NAMES, openRoom, playRounds, start } from './helpers';
+import { answerAll, closeAll, guessAll, hideAnswers, NAMES, openRoom, playRounds, promptOn, start } from './helpers';
 
 const WIDTHS = [{ width: 360, height: 640 }, { width: 390, height: 844 }, { width: 1280, height: 800 }];
 
@@ -49,6 +49,28 @@ test('eight people with the longest names and answers fit every screen', async (
   }
   await playRounds({ from: 4, seats: () => seats, host: () => seats[0]! });
   await check('final');
+  await closeAll(seats);
+});
+
+test('with eight players on a small phone, each Hide card is on screen when it flips', async ({ browser }) => {
+  const { seats } = await openRoom(browser, 8);
+  const page = seats[0]!.page;
+  await page.setViewportSize({ width: 360, height: 640 });
+  await start(seats[0]!);
+  const ready = () => Promise.all(seats.map((s) => expect(s.page.getByLabel('Your answer')).toBeVisible()));
+  await ready();
+  await answerAll(seats, () => 'same');
+  await page.getByRole('button', { name: /Skip ahead|Show scores/ }).click();
+  await ready();
+  await answerAll(seats, hideAnswers(await promptOn(seats[0]!)));
+  for (const i of [1, 6, 7]) {
+    const card = page.locator('.flip-card').nth(i);
+    await expect(card).not.toHaveClass(/down/, { timeout: 15_000 });
+    await expect.poll(async () => {
+      const [box, bar] = await Promise.all([card.boundingBox(), page.locator('.actions').boundingBox()]);
+      return box!.y >= 0 && box!.y + box!.height <= bar!.y + 1;
+    }, { timeout: 1000 }).toBe(true);
+  }
   await closeAll(seats);
 });
 
