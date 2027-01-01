@@ -70,6 +70,7 @@ h1:focus { outline: none; }
 .dots .now { width: 24px; border-radius: 5px; background: var(--on); }
 .topbar-end, .leave-ask { display: flex; align-items: center; gap: 4px; }
 .leave-ask .small-button { padding: 6px 10px; }
+.topbar:has(.leave-ask) .dots { display: none; }
 
 .avatar { flex: none; display: block; overflow: visible; color: var(--ink); }
 .avatar-body { stroke: var(--paper); stroke-width: 7; paint-order: stroke; }

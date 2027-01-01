@@ -28,15 +28,21 @@ async function fits(page: Page, where: string): Promise<void> {
 test('eight people with the longest names and answers fit every screen', async ({ browser }) => {
   test.setTimeout(300_000);
   const long = NAMES.map((n, i) => `${n}WWWWWWWWWWWWWWWW`.slice(0, 15) + i);
-  NAMES.splice(0, 8, ...long);
-  const { seats } = await openRoom(browser, 8);
+  const { seats } = await openRoom(browser, 8, {}, long);
   await Promise.all(seats.map((s, i) => s.page.setViewportSize(WIDTHS[i % 3]!)));
   const check = (where: string) => Promise.all(seats.slice(0, 3).map((s, i) => fits(s.page, `${where} at ${WIDTHS[i]!.width}`)));
   await check('lobby');
   await start(seats[0]!);
   for (let r = 0; r < 4; r++) {
+    await Promise.all(seats.slice(0, 3).map((s) => expect(s.page.locator('.mode-card h1')).toBeVisible()));
+    await check(`mode card ${r}`);
     await Promise.all(seats.map((s) => expect(s.page.getByLabel('Your answer')).toBeVisible()));
     await check(`answer ${r}`);
+    if (r === 0) {
+      await Promise.all(seats.slice(0, 3).map((s) => s.page.getByRole('button', { name: 'Leave the room' }).click()));
+      await check('leave prompt');
+      await Promise.all(seats.slice(0, 3).map((s) => s.page.getByRole('button', { name: 'Stay' }).click()));
+    }
     await answerAll(seats, (i) => (i % 2 ? `${'W'.repeat(38)}${i}x` : i === 2 ? '🦄'.repeat(20) : `a really rather long answer number ${i} ok`.slice(0, 40)));
     if (r === 3) { await check('guess'); await guessAll(seats); }
     for (let t = 0; t < 4; t++) { await seats[0]!.page.waitForTimeout(700); await check(`reveal ${r}.${t}`); }

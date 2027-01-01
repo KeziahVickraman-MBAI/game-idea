@@ -2,11 +2,13 @@ import { expect, type Browser, type BrowserContext, type Page } from '@playwrigh
 
 import hideBank from '../../content/hide.json' with { type: 'json' };
 
-const problems: string[] = [];
+const problems = new WeakMap<Page, string[]>();
 /** Any script error or blocked resource on any page fails the test that caused it. */
 export function watch(page: Page): void {
-  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
+  const list: string[] = [];
+  problems.set(page, list);
+  page.on('pageerror', (e) => list.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') list.push(`console: ${m.text()}`); });
 }
 
 export interface Seat { name: string; page: Page; context: BrowserContext }
@@ -26,7 +28,7 @@ export async function takeSeat(browser: Browser, url: string, name: string, opti
 }
 
 /** Opens a room through the home page and fills it. The first seat is the host. */
-export async function openRoom(browser: Browser, count: number, options: ContextOptions = {}): Promise<{ url: string; seats: Seat[] }> {
+export async function openRoom(browser: Browser, count: number, options: ContextOptions = {}, names: string[] = NAMES): Promise<{ url: string; seats: Seat[] }> {
   const context = await browser.newContext(options);
   const page = await context.newPage();
   watch(page);
@@ -34,10 +36,10 @@ export async function openRoom(browser: Browser, count: number, options: Context
   await page.getByRole('button', { name: 'Start a room' }).first().click();
   await expect(page).toHaveURL(/\/r\/[A-Z]{4}$/);
   const url = page.url();
-  await page.getByLabel('Nickname').fill(NAMES[0]!);
+  await page.getByLabel('Nickname').fill(names[0]!);
   await page.getByRole('button', { name: 'Open the room' }).click();
-  const seats: Seat[] = [{ name: NAMES[0]!, page, context }];
-  for (const name of NAMES.slice(1, count)) seats.push(await takeSeat(browser, url, name, options));
+  const seats: Seat[] = [{ name: names[0]!, page, context }];
+  for (const name of names.slice(1, count)) seats.push(await takeSeat(browser, url, name, options));
   await expect(page.getByRole('heading', { name: `${count} of 8 players` })).toBeVisible();
   return { url, seats };
 }
@@ -110,5 +112,5 @@ export async function playRounds({ from = 0, watchReveal = false, at = async () 
 
 export async function closeAll(seats: Seat[]): Promise<void> {
   await Promise.all(seats.map((s) => s.context.close()));
-  expect(problems.splice(0)).toEqual([]);
+  for (const s of seats) expect(problems.get(s.page) ?? [], s.name).toEqual([]);
 }
