@@ -28,7 +28,7 @@ function App({ code }: { code: string }) {
   const phase = view?.phase;
   const alone = phase === 'lobby' && hosting && view?.players.length === 1;
   useEffect(() => { if (phase === 'final' && !hosting) guestHistory.mark(); }, [phase, hosting]);
-  useEffect(() => { if (alone) guestHistory.settle(); }, [alone]);
+  useEffect(() => { if (alone && guestHistory.opening) guestHistory.settle(); }, [alone]);
 
   // Phase names drive the page colour, so a mode is recognisable before anything is read.
   const mode = view?.round && phase !== 'scores' ? view.round.mode : 'base';

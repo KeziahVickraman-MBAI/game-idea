@@ -89,7 +89,10 @@ export function acceptedAnswer(raw: string, prompt: Prompt): string | null {
   const accepted = prompt.accepted ?? [];
   if (key === '') return null;
   if (accepted.includes(key)) return key;
-  const near = accepted.find((a) => sameCanonical(key, a, prompt));
+  // Two can be one typo away. A slip rarely hits the first letter, and a missing letter is likelier
+  // than a wrong one, so "tursday" is thursday rather than tuesday.
+  const doubt = (a: string) => (a[0] === key[0] ? 0 : 2) + (a.length === key.length ? 1 : 0);
+  const near = accepted.filter((a) => sameCanonical(key, a, prompt)).sort((a, b) => doubt(a) - doubt(b))[0];
   if (near !== undefined) return near;
   // A typo of an alias ("scorpin" for "scorpion") counts too.
   const alias = Object.keys(prompt.aliases ?? {}).find((a) => sameCanonical(key, a, prompt));

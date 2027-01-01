@@ -101,11 +101,11 @@ function Daily({ today, reload }: { today: Today; reload: () => void }) {
       </header>
       <main class="answer" key={at}>
         <p class="mode-tag"><ModeArt mode={prompt.mode} size={28} />{MODES[prompt.mode].name}: {HINT[prompt.mode]}</p>
-        <Title focus={false} className="prompt">{prompt.text}</Title>
+        <Title focus={false} className="prompt" id="prompt">{prompt.text}</Title>
         <form onSubmit={forward}>
           <label class="sr-only" for="answer">Your answer</label>
           <input
-            id="answer" ref={box} value={text} maxLength={40} autocomplete="off" autocapitalize="off" spellcheck={false}
+            id="answer" ref={box} aria-describedby="prompt" value={text} maxLength={40} autocomplete="off" autocapitalize="off" spellcheck={false}
             enterkeyhint={last ? 'send' : 'next'} placeholder="Your answer" onInput={(e) => edit(e.currentTarget.value)}
           />
           <button type="submit" class="button" disabled={busy || (!last && !cleanText(text))}>{busy ? 'Sending…' : last ? 'Send all five' : 'Next'}</button>

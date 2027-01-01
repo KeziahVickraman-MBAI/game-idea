@@ -1,8 +1,9 @@
 import * as v from 'valibot';
 import { cleanText, MAX_ANSWER, textLength } from '../shared/clean';
 import {
-  addDays, dailyKey, dayOf, isDay, KEEP_LINK_DAYS, MIN_CROWD, MIN_PUBLIC, nextMidnight, promptsFor, type PastAnswer,
+  addDays, dailyKey, dayOf, foldKey, isDay, KEEP_LINK_DAYS, MIN_CROWD, MIN_PUBLIC, nextMidnight, promptsFor, type PastAnswer,
 } from '../shared/daily';
+import { normalise } from '../shared/matching';
 import { BANK, type Prompt } from '../shared/prompts';
 import { isClean } from '../shared/wordfilter';
 import { clock, type Env } from './env';
@@ -11,7 +12,7 @@ import { allowed } from './limits';
 import { count } from './metrics';
 
 const COOKIE = 'player';
-/** Marks wordings that failed the filter as typed. Stars never survive normalising, so nobody can type one. */
+/** Marks wordings that failed the filter as typed. Stars never survive normalising, so no honest answer has one. */
 const SHADY = '*';
 
 /** The random id in this browser's cookie, if it is one we could have made. */
@@ -164,7 +165,8 @@ export async function resultsFor(env: Env, day: Day, player: string | null): Pro
     D1Result<{ key: string }>,
     D1Result<{ prompt: string; text: string; valid: number; same: number }>,
   ];
-  const secret = new Set(hidden.results.map((h) => h.key));
+  // The owner types a wording. Hide every wording counted with it, whichever is commonest today.
+  const secret = new Set(hidden.results.flatMap((h) => [h.key, foldKey(normalise(h.key))]));
   return day.prompts.map((prompt) => {
     const answers = totals.results.find((t) => t.prompt === prompt.id)?.answers ?? 0;
     const own = mine.results.find((m) => m.prompt === prompt.id);

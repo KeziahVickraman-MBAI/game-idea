@@ -488,6 +488,16 @@ describe('a host who steps out to share the link', () => {
     t.start();
     t.connect('p0');
     expect(t.state.hostId).toBe('p1');
+
+    // Lost the role fairly in a full lobby, so a later refresh does not take it from someone.
+    const u = new Sim(5);
+    u.drop('p0');
+    u.wait(10_000);
+    u.connect('p0');
+    for (const id of ['p3', 'p4']) u.do(id, { type: 'leave' });
+    u.drop('p0');
+    u.connect('p0');
+    expect(u.state.hostId).toBe('p1');
   });
 });
 

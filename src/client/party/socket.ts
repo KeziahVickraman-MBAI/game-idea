@@ -128,6 +128,8 @@ export function useRoom(code: string): Connection {
 
 /** Whether this browser was a guest first. Opening a room settles the question, so each guest counts once. */
 export const guestHistory = {
+  /** This tab is the one opening the room, rather than a guest who ended up alone in it. */
+  opening: false,
   played: () => store.get('guest') === '1',
   mark: () => { if (store.get('guest') === null) store.set('guest', '1'); },
   settle: () => store.set('guest', 'done'),

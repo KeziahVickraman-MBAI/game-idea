@@ -12,10 +12,10 @@ export const nameOf = (v: RoomView, id: string): string => (id === v.you ? 'You'
 export const isHost = (v: RoomView): boolean => v.hostId === v.you;
 
 /** The screen's heading. Takes focus so keyboards and screen readers land here after a change. */
-export function Title({ children, focus = true, className = '' }: { children: ComponentChildren; focus?: boolean; className?: string }) {
+export function Title({ children, focus = true, className = '', id }: { children: ComponentChildren; focus?: boolean; className?: string; id?: string }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (focus) ref.current?.focus({ preventScroll: true }); }, [focus]);
-  return <h1 ref={ref} tabIndex={-1} class={className}>{children}</h1>;
+  return <h1 ref={ref} id={id} tabIndex={-1} class={className}>{children}</h1>;
 }
 
 export function MuteButton() {

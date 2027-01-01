@@ -62,12 +62,12 @@ export function Answer({ view, net }: Screen) {
     <main class="answer">
       <Timer view={view} net={net} length={r.mode === 'bluff' ? 25 : 12} />
       <p class="mode-tag"><ModeArt mode={r.mode} size={28} />{MODES[r.mode].name}: {HINT[r.mode]}</p>
-      <Title focus={!playing} className="prompt">{r.text}</Title>
+      <Title focus={!playing} className="prompt" id="prompt">{r.text}</Title>
       {playing ? (
         <form onSubmit={submit}>
           <label class="sr-only" for="answer">Your answer</label>
           <input
-            id="answer" ref={box} value={text} maxLength={40} autocomplete="off" autocapitalize="off" spellcheck={false}
+            id="answer" ref={box} aria-describedby="prompt" value={text} maxLength={40} autocomplete="off" autocapitalize="off" spellcheck={false}
             enterkeyhint="done" placeholder="Your answer" disabled={view.paused}
             onInput={(e) => setText(e.currentTarget.value)}
           />

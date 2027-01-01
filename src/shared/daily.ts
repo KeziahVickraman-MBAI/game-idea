@@ -39,15 +39,20 @@ export function promptsFor(day: string, bank: PromptBank): Prompt[] {
  * consistent: "excuse" and "excuses" both become "excus".
  */
 function foldPlural(w: string): string {
-  if (w.length < 4) return w;
+  if (w === 'axe') return 'ax';
+  if (w.length < 4 || w === 'news') return w;
+  if (/^(?:gas|lens)es$/.test(w)) return w === 'gases' ? 'gas' : 'len';
   if (/(?:menu|guru|emu|tutu|haiku|tofu)s$/.test(w)) return w.slice(0, -1);
   if (w.length > 4 && /[^aeiou]ies?$/.test(w)) return w.replace(/ies?$/, 'y');
-  if (/(?:x|ch|sh|ss|zz)es$/.test(w)) return w.slice(0, -2);
-  if (w.length > 4 && /[^aeiouh]oes$/.test(w)) return w.slice(0, -2);
-  if (/[^aeo]uses$/.test(w)) return w.slice(0, -2);
-  if (/[^aeo]use$/.test(w)) return w.slice(0, -1);
+  if (/zz(?:es)?$/.test(w)) return w.replace(/z(?:es)?$/, '');
+  if (/(?:x|ch|sh|ss)es$|(?:x|ch)e$/.test(w)) return w.replace(/es?$/, '');
+  if (w.length > 4 && /(?:[^aeiouh]|ch)oes$|[^aeiouh]oe$/.test(w)) return w.replace(/es?$/, '');
+  if (/[^aeo]uses?$/.test(w)) return w.replace(/es?$/, '');
   return /[^su]s$/.test(w) ? w.slice(0, -1) : w;
 }
+
+/** The key an answer is counted under, for a wording that has already been normalised. */
+export const foldKey = (text: string): string => text.split(' ').map(foldPlural).join(' ');
 
 export interface DailyKey { key: string; variant: string; valid: boolean }
 
@@ -62,7 +67,7 @@ export function dailyKey(prompt: Prompt, raw: string): DailyKey | null {
     const accepted = acceptedAnswer(raw, prompt);
     return accepted ? { key: accepted, variant: accepted, valid: true } : { key: variant, variant, valid: false };
   }
-  return { key: variant.split(' ').map(foldPlural).join(' '), variant, valid: true };
+  return { key: foldKey(variant), variant, valid: true };
 }
 
 export interface Standing { valid: boolean; /** People who gave this answer, you included. */ same: number; answers: number }

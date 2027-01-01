@@ -46,13 +46,13 @@ describe('dailyKey', () => {
   );
   it.each([
     'pizza pizzas', 'potato potatoes', 'tomato tomatoes', 'banana bananas', 'camera cameras', 'sofa sofas', 'taxi taxis', 'menu menus', 'bus buses', 'movie movies',
-    'selfie selfies', 'excuse excuses', 'house houses', 'shoe shoes', 'box boxes', 'party parties', 'hero heroes', 'pie pies', 'virus viruses', 'key keys', 'glass glasses',
+    'headache headaches', 'moustache moustaches', 'axe axes', 'niche niches', 'canoe canoes', 'echo echoes', 'quiz quizzes', 'buzz buzzes', 'lens lenses', 'gas gases', 'selfie selfies', 'excuse excuses', 'house houses', 'shoe shoes', 'box boxes', 'party parties', 'hero heroes', 'pie pies', 'virus viruses', 'key keys', 'glass glasses',
   ])('counts both of %j together', (pair) => {
     const [one, many] = pair.split(' ') as [string, string];
     expect(dailyKey(match, many)!.key).toBe(dailyKey(match, one)!.key);
   });
   it('keeps different words apart', () => {
-    for (const [a, b] of [['car', 'care'], ['win', 'wine'], ['tap', 'tape'], ['bus', 'bush'], ['hat', 'hate']] as const) expect(dailyKey(match, a)!.key).not.toBe(dailyKey(match, b)!.key);
+    for (const [a, b] of [['car', 'care'], ['win', 'wine'], ['tap', 'tape'], ['bus', 'bush'], ['hat', 'hate'], ['news', 'new']] as const) expect(dailyKey(match, a)!.key).not.toBe(dailyKey(match, b)!.key);
   });
   it('keeps the wording people used for display', () => expect(dailyKey(match, 'Scissors')).toEqual({ key: 'scissor', variant: 'scissors', valid: true }));
   it('uses the accepted answer for Hide and marks the rest invalid', () => {
@@ -95,9 +95,9 @@ describe('words', () => {
     for (const ok of ['phone', 'scunthorpe', 'assassin', 'class', 'cocktail', 'grape', 'shiitake', 'peacock', 'therapist', 'dickens', 'analysis', 'hello']) expect(isClean(ok), ok).toBe(true);
   });
   it('catches disguises that only show in the raw text, joined words and look-alike letters', () => {
-    for (const bad of ['sh!t', 'f@ggot', 'n!gger', 'f*ck', 'sh*t', 'f**k', 'f ck', 'fuckyou', 'whatthefuck', 'kill yourself', 'go hang yourself', 'kys', 'fu\u0441k', 'n gger'])
+    for (const bad of ['bitches', 'trannies', 'pussies', 'raped', 'raping', 'whoring', 'pedophilia', 'bullshit', 'dumbass', 'cocksucker', 'call 5550109', 'sh!t', 'f@ggot', 'n!gger', 'f*ck', 'sh*t', 'f**k', 'f ck', 'fuckyou', 'whatthefuck', 'kill yourself', 'go hang yourself', 'kys', 'fu\u0441k', 'n gger'])
       expect(isClean(bad), bad).toBe(false);
-    for (const ok of ['spicy food', 'spicy wings', 'spiced rum', 'cumin', 'door knob', 'cocky people', 'rock climbing', 'my ex', 'be yourself', 'wi-fi', "i'm fine", 'café', 'телефон', 'snigger', 'niger', 'a duck', 'the o.c.', 'push it', 'sh', 'kill time', 'mr bean'])
+    for (const ok of ['rapper', 'rapping', 'mixed spices', '$10,000', '1,000,000', 'grapes', 'ponies', 'spicy food', 'spicy wings', 'spiced rum', 'cumin', 'door knob', 'cocky people', 'rock climbing', 'my ex', 'be yourself', 'wi-fi', "i'm fine", 'café', 'телефон', 'snigger', 'niger', 'a duck', 'the o.c.', 'push it', 'sh', 'kill time', 'mr bean'])
       expect(isClean(ok), ok).toBe(true);
   });
 });

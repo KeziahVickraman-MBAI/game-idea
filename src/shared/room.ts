@@ -141,7 +141,7 @@ function apply(s: RoomState, event: RoomEvent, ctx: Context, metrics: string[]):
     }
     case 'disconnect': {
       const p = byId(s, event.id);
-      if (p?.connected && p.id === s.founderId) s.founderAway = s.phase === 'lobby' && online(s).length <= MIN_PLAYERS;
+      if (p?.connected && p.id === s.founderId) s.founderAway = s.hostId === p.id && s.phase === 'lobby' && online(s).length <= MIN_PLAYERS;
       if (p?.connected) Object.assign(p, { connected: false, disconnectedAt: Math.min(event.at ?? ctx.now, ctx.now) });
       return;
     }

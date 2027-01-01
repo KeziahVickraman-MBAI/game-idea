@@ -74,7 +74,7 @@ The full list is in DECISIONS.md.
 - Counts: `npm run metrics -- --remote`. Your main number is `groups_replayed` against `rooms_finished`.
 - Each day, read the finished results before writing a note. Notes go in `content/notes.json` as `{ "2027-02-01": "What surprised us..." }`, then deploy again.
 - Reports: `npx wrangler d1 execute DB --remote --command "SELECT * FROM report"`
-- Hide an answer everywhere, now and later: `npx wrangler d1 execute DB --remote --command "INSERT INTO hidden_answer (key) VALUES ('the answer')"`
+- Hide an answer in every wording, now and later: `npx wrangler d1 execute DB --remote --command "INSERT INTO hidden_answer (key) VALUES ('the answer')"`
 
 ### AdSense, after that
 

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { answerAll, closeAll, guessAll, openRoom, start } from './helpers';
 
 async function clean(page: Page, where: string): Promise<void> {
@@ -7,6 +7,15 @@ async function clean(page: Page, where: string): Promise<void> {
   await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target} ${n.failureSummary}`).join(' | ')}`), where).toEqual([]);
+}
+
+async function takeSeatMidGame(browser: Browser, url: string): Promise<BrowserContext> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.getByLabel('Nickname').fill('Dee');
+  await page.getByRole('button', { name: 'Join the room' }).click();
+  return context;
 }
 
 test('site pages have no accessibility violations', async ({ page }) => {
@@ -35,6 +44,8 @@ test('every party screen has no accessibility violations', async ({ browser }) =
   await start(seats[0]!);
   for (let r = 0; r < 4; r++) {
     await expect(page.getByLabel('Your answer')).toBeVisible();
+    // Focus lands in the box, so the box has to say what the question is.
+    await expect(page.getByLabel('Your answer')).toHaveAccessibleDescription(await page.locator('h1.prompt').innerText());
     if (r !== 2) await clean(page, `answer ${r}`);
     await answerAll(seats, (i) => ['tea', 'tea', 'milk'][i]!);
     if (r === 3) {
@@ -51,6 +62,12 @@ test('every party screen has no accessibility violations', async ({ browser }) =
   await seats[2]!.context.close();
   await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
   await clean(page, 'paused');
+  // Someone comes back: focus must not be left nowhere.
+  const again = await takeSeatMidGame(browser, url);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(page.locator('main h1')).toBeFocused();
+  await again.close();
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
   await page.getByRole('button', { name: 'End the game here' }).click();
   await expect(page.getByRole('button', { name: 'Copy result' })).toBeVisible();
   await clean(page, 'final');

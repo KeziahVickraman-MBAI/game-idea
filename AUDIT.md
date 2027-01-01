@@ -1,5 +1,7 @@
 # Audit
 
+**Where it stands:** round 3 found no critical or high issues. Everything medium is fixed or accepted with a reason.
+
 Severity: **critical** loses data, leaks answers or stops play. **High** breaks a spec rule in normal play. **Medium** is wrong in a real but less common case. **Low** is polish.
 
 ## Before the rounds: found and fixed while building
@@ -77,3 +79,32 @@ Critical: none. **High: one, caused by my round 1 fix.** So a third round was ne
 | R17 | low | The same report could be stored many times | fixed, tested |
 | R18 | low | With two equally big groups, only one got the winning look | fixed |
 | R19 | low | 8 players at 360x640: "3 got away with it" was below the fold | fixed, browser test |
+
+## Round 3
+
+How: a third fresh reviewer, told to attack the earlier fixes as well as the whole product, with 1,500 random games and browser probes in Chromium and WebKit. I replayed every rare screen and real-time games with 3, 5 and 8 players on a fresh clone, looked at pages with ads on (Google's script blocked and faked), and ran the load test again: 50 of 50 rooms finished, median 2 ms, worst 57 ms.
+
+**Critical: none. High: none.**
+
+One of my own games stalled in round 7. The cause was my test script, which took a Bluff prompt for a Match one and never guessed. The game itself was correctly waiting out its 30 seconds.
+
+| # | Severity | Finding | Result |
+| --- | --- | --- | --- |
+| T1 | medium | Slur plurals and compounds passed the word filter | fixed, tested, and checked against a dictionary for innocent words |
+| T2 | medium | An answer you had hidden came back when another wording of it became commoner | fixed, tested |
+| T3 | medium | The daily still split headache and headaches, and a few others | fixed, tested |
+| T4 | medium | Screen readers reached the answer box without hearing the prompt | fixed, browser test |
+| T5 | low | After a pause, focus was lost on screens other than the answer box | fixed, browser test |
+| T6 | low | The room's opener could take the host role back from someone who held it fairly | fixed, tested |
+| T7 | low | "Tursday" was read as Tuesday | fixed, tested |
+| T8 | low | In Match, unlisted words one letter apart can chain: house, horse, mouse | accepted: each pair is one typo apart, as the spec allows |
+| T9 | low | The daily counts "glasses" with "glass" | accepted: it is the plural |
+| T10 | low | The privacy page overstated what is deleted | fixed |
+| T11 | low | The filter hid amounts like "$10,000" | fixed, tested |
+| T12 | low | A guest left alone in a lobby was never counted if they hosted later | fixed |
+
+The fixes after round 3 are small and covered by tests, but no fourth reviewer has read them.
+
+## Still unproven
+
+Real iPhones and Android phones, a real screen reader, Cloudflare's own network, real ads, and whether people find it fun.

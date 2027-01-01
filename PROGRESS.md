@@ -9,7 +9,7 @@
 | M5 Daily and content pages | done: API, game, results, archive, reports, purge, content pages, rollover tests |
 | M6 Launch readiness | done except domain and deploy: counters, error counts, headers, axe, 50-room load test |
 | M7 AdSense (off) | done: switch, slots, nonce policy, ads.txt, browser tests |
-| Audit rounds | rounds 1 and 2 done and fixed, round 3 next (2 found a high) |
+| Audit rounds | three rounds done; round 3 found no critical or high issues |
 
 ## Log
 - M1: wrote tests first, then `matching.ts` and `scoring.ts`.

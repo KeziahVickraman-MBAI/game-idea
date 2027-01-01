@@ -30,6 +30,7 @@ export function Join({ net, code }: { net: Connection; code: string }) {
     if (!name.trim()) return;
     play('lock');
     store.set('name', name.trim());
+    if (!info.players) guestHistory.opening = true;
     net.send({ type: 'join', name, returning: guestHistory.played() });
   };
   return (
@@ -222,7 +223,11 @@ export function Paused({ view, net }: Screen) {
     const behind = [...overlay.current!.parentElement!.children].filter((e): e is HTMLElement => e instanceof HTMLElement && e !== overlay.current);
     for (const e of behind) e.inert = true;
     card.current?.focus({ preventScroll: true });
-    return () => { for (const e of behind) e.inert = false; };
+    return () => {
+      for (const e of behind) e.inert = false;
+      // The answer box takes focus back by itself. Other screens get their heading, not nothing.
+      setTimeout(() => { if (document.activeElement === document.body) document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true }); });
+    };
   }, []);
   return (
     <div class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="paused-title" aria-describedby="paused-why" ref={overlay}>

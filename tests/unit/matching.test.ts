@@ -170,3 +170,8 @@ describe('an answer between two known ones', () => {
   });
   it('still joins a typo of just one', () => expect(group('weight', 'weigth', 'height')).toEqual([['height'], ['weight', 'weigth']]));
 });
+
+describe('a Hide typo near two accepted answers', () => {
+  const days = BANK.hide.find((p) => p.accepted!.includes('tuesday'))!;
+  it.each([['Tursday', 'thursday'], ['sonday', 'sunday'], ['tuesdy', 'tuesday'], ['mondy', 'monday']])('reads %s as %s', (typed, meant) => expect(acceptedAnswer(typed, days)).toBe(meant));
+});

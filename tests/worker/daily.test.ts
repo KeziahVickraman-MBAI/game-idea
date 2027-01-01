@@ -193,6 +193,13 @@ describe('thresholds, checked on the raw page', () => {
     const api = async (player: number) => ((await (await call('/api/daily', { player, now: next })).json()) as { yesterday: string | null }).yesterday;
     expect([await api(1), await api(2)]).toEqual([DAY, null]);
   });
+  it('keeps an answer hidden when another wording of it becomes the common one', async () => {
+    await env.DB.prepare("INSERT INTO hidden_answer (key) VALUES ('Badgers')").run();
+    await crowd(1, 31, (i) => (i <= 12 ? 'badger' : i <= 18 ? 'badgers' : 'phone'));
+    const html = await results(30);
+    expect(html).toContain('phone');
+    expect(html).not.toContain('badger');
+  });
   it('escapes what players type', async () => {
     await submit(1, five('<img src=x onerror=1>'));
     const html = await results(1);
