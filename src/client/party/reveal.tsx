@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Beat } from '../../shared/reveal';
 import type { BluffSummary, HideSummary, MatchSummary } from '../../shared/scoring';
 import type { RoomView } from '../../shared/view';
+import { burst } from '../lib/burst';
 import { play, reducedMotion } from '../lib/fx';
 import { Avatar, ModeArt, MODES } from './art';
 import { useReveal, useSlide, type Reveal as Progress } from './hooks';
@@ -59,7 +60,12 @@ export function Reveal(screen: Screen) {
     } else if (b.kind === 'land' && result.mode === 'match') {
       const size = result.groups[b.index]?.members.length ?? 1;
       const last = b.index === result.groups.length - 1;
-      if (last && size > 1) { play('boom'); shake(true); } else play('land', b.index);
+      if (last && size > 1) {
+        play('boom');
+        shake(true);
+        // After this beat has rendered, so the burst comes from where the group landed.
+        setTimeout(() => burst(stage.current?.querySelector('.biggest'), 8 + size * 4), 60);
+      } else play('land', b.index);
     }
   };
   const progress = useReveal(view, net.offset, onBeat);
@@ -123,6 +129,8 @@ function MatchReveal({ view, net, result, progress }: Screen & { result: MatchSu
     return m ? [{ ...m, group: g }] : [];
   });
   const order = pile.map((m) => m.playerId);
+  const big = result.groups.at(-1)?.members.length ?? 0;
+  const verdict = big === r.participants.length ? 'One brain between you' : big === 1 && result.groups.length > 1 ? 'Nobody agreed on anything' : '';
   const tap = (id: string) => {
     if (!merging) return;
     play('tap');
@@ -172,6 +180,7 @@ function MatchReveal({ view, net, result, progress }: Screen & { result: MatchSu
           })}
         </ul>
       )}
+      {landed === result.groups.length && verdict && <p class="tally">{verdict}</p>}
       {landed === result.groups.length && result.groups.length === 0 && <p class="empty">Nobody answered. Not one of you.</p>}
       {done && isHost(view) && (merging || r.canUndo) && (
         <div class="merge">
@@ -249,7 +258,7 @@ function BluffReveal({ view, result, progress }: { view: RoomView; result: Bluff
         <ul class="accusations">
           {guessesOut && item.guesses.map((g) => (
             <li key={g.by} class={named ? (g.correct ? 'right' : 'wrong') : ''}>
-              <Person view={view} id={g.by} size={28} /><span class="says">says</span><Person view={view} id={g.guess} size={28} />
+              <Person view={view} id={g.by} size={28} /><span class="says">{g.by === view.you ? 'say' : 'says'}</span><Person view={view} id={g.guess} size={28} />
               {named && <b class="mark">{g.correct ? 'Yes' : 'Nope'}</b>}
             </li>
           ))}

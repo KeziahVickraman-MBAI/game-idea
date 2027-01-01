@@ -60,7 +60,8 @@ export function useSlide(root: RefObject<HTMLElement | null>, when: unknown): vo
   useLayoutEffect(() => {
     const box = root.current;
     if (!box) return;
-    const origin = box.getBoundingClientRect();
+    // Measured from the parent, because the board itself moves as it grows.
+    const origin = (box.parentElement ?? box).getBoundingClientRect();
     const after = new Map<string, DOMRect>();
     for (const el of box.querySelectorAll<HTMLElement>('[data-flip]')) {
       const r = el.getBoundingClientRect();

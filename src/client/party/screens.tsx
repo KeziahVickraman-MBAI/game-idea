@@ -1,8 +1,9 @@
 import qrcode from 'qrcode-generator';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { BRAND } from '../../shared/brand';
 import { rank, type Award } from '../../shared/scoring';
 import type { RoomView } from '../../shared/view';
+import { burst } from '../lib/burst';
 import { copyText } from '../lib/copy';
 import { play } from '../lib/fx';
 import { store } from '../lib/store';
@@ -142,7 +143,7 @@ export function Scores({ view }: Screen) {
 const AWARDS: Record<Award['kind'], { title: string; why: (n: number) => string }> = {
   inSync: { title: 'Most in sync', why: (n) => `Matched ${n} times` },
   hardToRead: { title: 'Hardest to read', why: (n) => `Fooled people ${n} times` },
-  loneWolf: { title: 'Lone wolf', why: (n) => (n === 0 ? 'Matched nobody all game' : `Only ${n} ${n === 1 ? 'match' : 'matches'} all game`) },
+  loneWolf: { title: 'Lone wolf', why: (n) => (n === 0 ? 'No matches all game' : `Only ${n} ${n === 1 ? 'match' : 'matches'} all game`) },
 };
 
 const plainName = (v: RoomView, id: string) => find(v, id)?.name ?? 'Someone';
@@ -160,7 +161,8 @@ export function resultText(view: RoomView, url: string): string {
 export function Final({ view, net }: Screen) {
   const { ranking, awards } = view.final!;
   const [note, setNote] = useState('');
-  useEffect(() => play('win'), []);
+  const podium = useRef<HTMLDivElement>(null);
+  useEffect(() => { play('win'); burst(podium.current, 26); }, []);
   const winners = ranking.filter((e) => e.rank === 1);
   const here = view.players.filter((p) => p.connected && !p.left).length;
   const names = winners.map((w) => (w.id === view.you ? 'you' : plainName(view, w.id)));
@@ -173,7 +175,7 @@ export function Final({ view, net }: Screen) {
   };
   return (
     <main class="final">
-      <div class="winners">{winners.slice(0, 3).map((w) => <Avatar key={w.id} seat={find(view, w.id)?.seat ?? 0} size={winners.length > 1 ? 84 : 120} />)}</div>
+      <div class="winners" ref={podium}>{winners.slice(0, 3).map((w) => <Avatar key={w.id} seat={find(view, w.id)?.seat ?? 0} size={winners.length > 1 ? 84 : 120} />)}</div>
       <Title>{title}</Title>
       <ol class="table">
         {ranking.map((e) => (

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { cleanText } from '../../shared/clean';
 import { play } from '../lib/fx';
-import { ModeArt, MODES } from './art';
+import { Avatar, ModeArt, MODES } from './art';
 import { find, LockedIn, Title, Timer, type Screen } from './ui';
-import { Avatar } from './art';
 
 export function ModeCard({ view }: Screen) {
   const r = view.round!;
@@ -29,9 +29,14 @@ export function Answer({ view, net }: Screen) {
   const [text, setText] = useState(saved);
   const box = useRef<HTMLInputElement>(null);
   const playing = r.participants.includes(view.you);
-  const locked = saved !== '' && text.trim() === saved;
+  // Compare what the server would keep, or extra spaces would never count as locked.
+  const locked = saved !== '' && cleanText(text) === saved;
 
-  useEffect(() => box.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    // As a property this is a boolean, where the string "off" means on. The attribute is unambiguous.
+    box.current?.setAttribute('autocorrect', 'off');
+    box.current?.focus({ preventScroll: true });
+  }, []);
 
   // Time's up sends whatever is in the box. The server allows a second for it to arrive.
   const latest = useRef({ text, saved });
@@ -40,7 +45,7 @@ export function Answer({ view, net }: Screen) {
     if (view.endsAt === null || !playing) return;
     const id = setTimeout(() => {
       const now = latest.current;
-      if (now.text.trim() && now.text.trim() !== now.saved) send({ type: 'answer', round: r.index, text: now.text });
+      if (cleanText(now.text) && cleanText(now.text) !== now.saved) send({ type: 'answer', round: r.index, text: now.text });
     }, Math.max(0, view.endsAt - Date.now() - offset));
     return () => clearTimeout(id);
   }, [view.endsAt, offset, send, playing, r.index]);
@@ -61,7 +66,7 @@ export function Answer({ view, net }: Screen) {
         <form onSubmit={submit}>
           <label class="sr-only" for="answer">Your answer</label>
           <input
-            id="answer" ref={box} value={text} maxLength={40} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck={false}
+            id="answer" ref={box} value={text} maxLength={40} autocomplete="off" autocapitalize="off" spellcheck={false}
             enterkeyhint="done" placeholder="Your answer" disabled={view.paused}
             onInput={(e) => setText(e.currentTarget.value)}
           />

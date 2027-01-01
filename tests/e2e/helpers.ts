@@ -1,5 +1,14 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
+import hideBank from '../../content/hide.json' with { type: 'json' };
+
+const problems: string[] = [];
+/** Any script error or blocked resource on any page fails the test that caused it. */
+export function watch(page: Page): void {
+  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
+}
+
 export interface Seat { name: string; page: Page; context: BrowserContext }
 type ContextOptions = Parameters<Browser['newContext']>[0];
 
@@ -8,6 +17,7 @@ export const NAMES = ['Ana', 'Ben', 'Chidi', 'Dee', 'Elif', 'Farah', 'Gus', 'Han
 export async function takeSeat(browser: Browser, url: string, name: string, options: ContextOptions = {}): Promise<Seat> {
   const context = await browser.newContext(options);
   const page = await context.newPage();
+  watch(page);
   await page.goto(url);
   await page.getByLabel('Nickname').fill(name);
   await page.getByRole('button', { name: /(Join|Open) the room/ }).click();
@@ -19,6 +29,7 @@ export async function takeSeat(browser: Browser, url: string, name: string, opti
 export async function openRoom(browser: Browser, count: number, options: ContextOptions = {}): Promise<{ url: string; seats: Seat[] }> {
   const context = await browser.newContext(options);
   const page = await context.newPage();
+  watch(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Start a room' }).first().click();
   await expect(page).toHaveURL(/\/r\/[A-Z]{4}$/);
@@ -52,30 +63,44 @@ export async function guessAll(seats: Seat[]): Promise<void> {
 }
 
 export const MODES = ['match', 'hide', 'match', 'bluff', 'match', 'hide', 'bluff'] as const;
-const HIDE = ['king', 'mars', 'monday', 'asia', 'june', 'leo', '7', 'e'];
+
+/** Hide answers that fit the prompt on screen: two crash, one is not on the list, the rest survive. */
+export function hideAnswers(prompt: string): (i: number) => string {
+  const accepted = hideBank.find((p) => p.text === prompt)!.accepted;
+  return (i) => (i < 2 ? accepted[0]! : i === 2 ? 'a dragon' : accepted[(i - 2) % accepted.length]!);
+}
+export const promptOn = (s: Seat): Promise<string> => s.page.locator('h1.prompt').innerText();
 
 export interface PlayOptions {
   from?: number;
+  /** Wait for each reveal to play out instead of skipping it. */
+  watchReveal?: boolean;
   /** Runs at each moment, for refreshes, departures and screenshots. */
   at?: (moment: 'modeCard' | 'answering' | 'guessing' | 'reveal' | 'revealed' | 'scores', round: number) => Promise<void>;
   seats: () => Seat[];
   host: () => Seat;
 }
 
-export async function playRounds({ from = 0, at = async () => {}, seats, host }: PlayOptions): Promise<void> {
+export async function playRounds({ from = 0, watchReveal = false, at = async () => {}, seats, host }: PlayOptions): Promise<void> {
   for (let r = from; r < 7; r++) {
+    await expect(host().page.locator('.mode-card h1')).toBeVisible();
     await at('modeCard', r);
     await Promise.all(seats().map((s) => expect(s.page.getByLabel('Your answer')).toBeVisible()));
     await at('answering', r);
-    await answerAll(seats(), (i) => (MODES[r] === 'hide' ? HIDE[i]! : MODES[r] === 'match' ? ['phone', 'Phones', 'keys', 'money'][i % 4]! : `secret ${i} of ${r}`));
+    const hide = MODES[r] === 'hide' ? hideAnswers(await promptOn(host())) : null;
+    await answerAll(seats(), (i) => (hide ? hide(i) : MODES[r] === 'match' ? ['phone', 'Phones', 'keys', 'money'][i % 4]! : `secret ${i} of ${r}`));
     if (MODES[r] === 'bluff') {
+      await Promise.all(seats().map((s) => expect(s.page.getByRole('heading', { name: 'Who wrote this?' })).toBeVisible()));
       await at('guessing', r);
       await guessAll(seats());
     }
     const next = host().page.getByRole('button', { name: /Show scores|Skip ahead/ });
     await expect(next).toBeVisible();
     await at('reveal', r);
-    await at('revealed', r);
+    if (watchReveal) {
+      await expect(host().page.getByRole('button', { name: 'Show scores' })).toBeVisible({ timeout: 45_000 });
+      await at('revealed', r);
+    }
     await next.click();
     await expect(host().page.getByRole('heading', { name: 'Scores' })).toBeVisible();
     await at('scores', r);
@@ -83,4 +108,7 @@ export async function playRounds({ from = 0, at = async () => {}, seats, host }:
   await Promise.all(seats().map((s) => expect(s.page.getByRole('button', { name: 'Copy result' })).toBeVisible()));
 }
 
-export const closeAll = (seats: Seat[]) => Promise.all(seats.map((s) => s.context.close()));
+export async function closeAll(seats: Seat[]): Promise<void> {
+  await Promise.all(seats.map((s) => s.context.close()));
+  expect(problems.splice(0)).toEqual([]);
+}

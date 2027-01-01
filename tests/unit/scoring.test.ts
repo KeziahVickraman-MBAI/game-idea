@@ -156,6 +156,17 @@ describe('awards', () => {
     expect(awards([])).toEqual([]);
     expect(awards([m('cat', 'cat', 'dog')])).toEqual([]);
   });
+  it('lets three people who all matched each other share the in sync award', () => {
+    const got = awards([m('cat', 'cat', 'cat', 'dog', 'sky'), m('tea', 'tea', 'tea', 'pie', 'jam')]);
+    expect(got).toContainEqual({ kind: 'inSync', players: ['p0', 'p1', 'p2'], value: 2 });
+    expect(got).toContainEqual({ kind: 'loneWolf', players: ['p3', 'p4'], value: 0 });
+  });
+  it('skips in sync when the tie is between separate pairs, or is everyone', () => {
+    const split = awards([m('cat', 'cat', 'dog', 'dog'), m('tea', 'tea', 'pie', 'pie')]);
+    expect(split.some((a) => a.kind === 'inSync')).toBe(false);
+    const all = awards([m('cat', 'cat', 'cat'), m('tea', 'tea', 'tea')]);
+    expect(all.some((a) => a.kind === 'inSync')).toBe(false);
+  });
   it('gives no lone wolf when everyone matched equally', () => {
     expect(awards([m('a1', 'a1', 'a1'), m('b1', 'b1', 'b1')]).some((a) => a.kind === 'loneWolf')).toBe(false);
   });

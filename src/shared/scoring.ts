@@ -168,7 +168,12 @@ export function awards(rounds: RoundSummary[]): Award[] {
   }
   const bestPair = Math.max(0, ...[...pairs.values()].map((p) => p.value));
   const topPairs = [...pairs.values()].filter((p) => p.value === bestPair);
-  if (bestPair >= 2 && topPairs.length === 1) out.push({ kind: 'inSync', ...topPairs[0]! });
+  const synced = [...new Set(topPairs.flatMap((p) => p.players))].sort();
+  // Three who all matched each other can share it. Separate tied pairs, or the whole table, cannot.
+  const together = topPairs.length === (synced.length * (synced.length - 1)) / 2;
+  if (bestPair >= 2 && together && synced.length <= 3 && synced.length < matched.size) {
+    out.push({ kind: 'inSync', players: synced, value: bestPair });
+  }
 
   const fooled: Points = {};
   for (const r of rounds) {
@@ -185,7 +190,7 @@ export function awards(rounds: RoundSummary[]): Award[] {
     const fewest = Math.min(...steady.map(([, m]) => m.value));
     const most = Math.max(...steady.map(([, m]) => m.value));
     const wolves = steady.filter(([, m]) => m.value === fewest).map(([id]) => id);
-    if (fewest < most && wolves.length === 1) out.push({ kind: 'loneWolf', players: wolves, value: fewest });
+    if (fewest < most && wolves.length <= 2) out.push({ kind: 'loneWolf', players: wolves, value: fewest });
   }
   return out;
 }

@@ -16,10 +16,13 @@ const FACES = [
   <circle cx="50" cy="66" r="6" />, <path d="M38 62q12 16 24 0z" fill="currentColor" />, <path d="M40 68q10-9 20 0" />, <path d="M40 64l20 4" />,
 ];
 
+/** Sizes are in rem so the art grows with the text on big screens. */
+const box = (size: number) => ({ width: `${size / 16}rem`, height: `${size / 16}rem` });
+
 export function Avatar({ seat, size = 40, off = false }: { seat: number; size?: number; off?: boolean }) {
   const i = seat % 8;
   return (
-    <svg class={`avatar seat-${i}${off ? ' off' : ''}`} width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+    <svg class={`avatar seat-${i}${off ? ' off' : ''}`} style={box(size)} viewBox="0 0 100 100" aria-hidden="true">
       <path class="avatar-body" d={SHAPES[i]} />
       <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
         {off ? <path d="M30 46h10M60 46h10" /> : <g fill="currentColor" stroke="none"><circle cx="36" cy="46" r="5.5" /><circle cx="64" cy="46" r="5.5" /></g>}
@@ -32,7 +35,7 @@ export function Avatar({ seat, size = 40, off = false }: { seat: number; size?: 
 /** The three modes, told apart by shape and movement as well as colour. */
 export function ModeArt({ mode, size = 200 }: { mode: Mode; size?: number }) {
   return (
-    <svg class={`mode-art art-${mode}`} width={size} height={size} viewBox="0 0 200 200" aria-hidden="true">
+    <svg class={`mode-art art-${mode}`} style={box(size)} viewBox="0 0 200 200" aria-hidden="true">
       {mode === 'match' && (
         <g>
           <circle class="m1" cx="100" cy="72" r="44" /><circle class="m2" cx="72" cy="122" r="44" />
