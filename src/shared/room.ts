@@ -14,6 +14,8 @@ export type Phase = 'lobby' | 'modeCard' | 'answering' | 'guessing' | 'reveal' |
 
 export const DURATIONS = {
   modeCard: 3000,
+  /** A code nobody has used goes back in the pool after this. */
+  unused: 30 * 60_000,
   answer: 12_000,
   bluffAnswer: 25_000,
   guess: 30_000,
@@ -104,7 +106,8 @@ export function reduce(old: RoomState, event: RoomEvent, ctx: Context): Reduced 
   const metrics: string[] = [];
   const error = apply(s, event, ctx, metrics);
   if (error) return { state: old, changed: false, metrics: [], error };
-  if (event.type !== 'tick' && event.type !== 'disconnect') s.lastActivity = ctx.now;
+  // Reconnecting is not activity, or a forgotten tab would keep a room forever.
+  if (event.type === 'join' || event.type === 'intent') s.lastActivity = ctx.now;
   // One event can trigger several steps, such as a resume that also ends the phase.
   let steps = 0;
   while (steps < 20 && settle(s, ctx, metrics)) steps++;
@@ -397,7 +400,7 @@ function shuffle<T>(list: T[], rng: () => number): T[] {
 
 /** When the room next needs to act. The Durable Object sets its one alarm to this. */
 export function nextWake(s: RoomState, d: Durations, now: number): number {
-  const times = [s.lastActivity + d.expire];
+  const times = [endOfLife(s, d)];
   const host = s.hostId ? byId(s, s.hostId) : undefined;
   if (host && !host.connected && online(s).length) times.push(host.disconnectedAt + d.handover);
   if (inGame(s) && !s.paused) {
@@ -413,4 +416,5 @@ export function nextWake(s: RoomState, d: Durations, now: number): number {
   return Math.min(...times);
 }
 
-export const expired = (s: RoomState, now: number, d: Durations): boolean => now >= s.lastActivity + d.expire;
+const endOfLife = (s: RoomState, d: Durations): number => s.lastActivity + (s.players.length || s.rounds.length ? d.expire : d.unused);
+export const expired = (s: RoomState, now: number, d: Durations): boolean => now >= endOfLife(s, d);

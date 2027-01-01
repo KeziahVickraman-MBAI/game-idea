@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { clock, type Env } from './env';
-import { sameOrigin } from './http';
+import { readText, sameOrigin } from './http';
 import { allowed } from './limits';
 
 /** Adds to daily totals. Counts only: no ids, so nothing here can describe a person. */
@@ -23,10 +23,10 @@ const oops = v.strictObject({ name: v.pipe(v.string(), v.maxLength(60)), screen:
 /** Counts a browser error by kind. Messages are never sent, since they can hold what someone typed. */
 export async function postError(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (!sameOrigin(request)) return new Response(null, { status: 403 });
-  if (!(await allowed(env, env.LIMIT_WRITE, request))) return new Response(null, { status: 429 });
-  const body = await request.text();
+  if (!(await allowed(env, env.LIMIT_REPORT, request))) return new Response(null, { status: 429 });
+  const body = await readText(request, 200);
   let data: unknown = null;
-  try { data = body.length < 200 ? JSON.parse(body) : null; } catch { /* stays null */ }
+  try { data = body ? JSON.parse(body) : null; } catch { /* stays null */ }
   const parsed = v.safeParse(oops, data);
   if (!parsed.success) return new Response(null, { status: 400 });
   const kind = KINDS.has(parsed.output.name) ? parsed.output.name : 'Other';

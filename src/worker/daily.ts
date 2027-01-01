@@ -6,7 +6,7 @@ import {
 import { BANK, type Prompt } from '../shared/prompts';
 import { isClean } from '../shared/wordfilter';
 import { clock, type Env } from './env';
-import { json, sameOrigin } from './http';
+import { json, readText, sameOrigin } from './http';
 import { allowed } from './limits';
 import { count } from './metrics';
 
@@ -16,6 +16,15 @@ const COOKIE = 'player';
 export function playerOf(request: Request): string | null {
   const match = /(?:^|;\s*)player=([0-9a-f]{32})(?:;|$)/.exec(request.headers.get('Cookie') ?? '');
   return match?.[1] ?? null;
+}
+
+const newPlayer = (): string => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+/** Renews the cookie, so its 90 days run from the last play. */
+function remember(res: Response, request: Request, player: string): Response {
+  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
+  res.headers.set('Set-Cookie', `${COOKIE}=${player}; Path=/; Max-Age=${KEEP_LINK_DAYS * 86_400}; HttpOnly; SameSite=Lax${secure}`);
+  return res;
 }
 
 interface DayRow { day: string; prompts: string; players: number }
@@ -45,12 +54,14 @@ export async function hasPlayed(env: Env, day: string, player: string | null): P
 export async function getDaily(request: Request, env: Env): Promise<Response> {
   const now = clock(env, request);
   const day = await openDay(env, dayOf(now));
-  return json({
+  const res = json({
     day: day.day,
     endsAt: nextMidnight(now),
     now,
     prompts: day.prompts.map(({ id, mode, text }) => ({ id, mode, text })),
   });
+  // The id comes before the answers do, so a resend after lost signal is still one player.
+  return playerOf(request) ? res : remember(res, request, newPlayer());
 }
 
 const submission = v.strictObject({
@@ -62,9 +73,8 @@ const submission = v.strictObject({
 });
 
 async function readJson(request: Request): Promise<unknown> {
-  const body = await request.text();
-  if (body.length > 4096) return null;
-  try { return JSON.parse(body); } catch { return null; }
+  const body = await readText(request, 8192);
+  try { return JSON.parse(body ?? ''); } catch { return null; }
 }
 
 /** All five answers at once. One transaction, so an attempt is counted fully or not at all. */
@@ -81,12 +91,12 @@ export async function postDaily(request: Request, env: Env, ctx: ExecutionContex
   const answers = day.prompts.flatMap((prompt, i) => {
     const text = cleanText(parsed.output.answers[i]!);
     const key = dailyKey(prompt, text);
-    return key ? [{ prompt: prompt.id, text, ...key }] : [];
+    return key ? [{ prompt: prompt.id, mode: prompt.mode, text, ...key }] : [];
   });
   if (!answers.length) return json({ error: 'empty' }, 400);
 
   const known = playerOf(request);
-  const player = known ?? [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const player = known ?? newPlayer();
   const db = env.DB;
   try {
     await db.batch([
@@ -100,6 +110,8 @@ export async function postDaily(request: Request, env: Env, ctx: ExecutionContex
           .bind(today, a.prompt),
         db.prepare('INSERT INTO daily_tally (day, prompt, key, variant, valid, count) VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT (day, prompt, key, variant) DO UPDATE SET count = count + 1')
           .bind(today, a.prompt, a.key, a.variant, a.valid ? 1 : 0),
+        // Checked as typed: once symbols are stripped, a disguised slur looks harmless. The rest is caught when shown.
+        ...(a.mode === 'match' && !isClean(a.text) && isClean(a.variant) ? [db.prepare('INSERT OR IGNORE INTO hidden_answer (key) VALUES (?)').bind(a.variant)] : []),
       ]),
     ]);
     ctx.waitUntil((async () => {
@@ -109,10 +121,7 @@ export async function postDaily(request: Request, env: Env, ctx: ExecutionContex
   } catch (e) {
     if (!(await hasPlayed(env, today, player))) throw e;
   }
-  const res = json({ ok: true });
-  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
-  res.headers.set('Set-Cookie', `${COOKIE}=${player}; Path=/; Max-Age=${KEEP_LINK_DAYS * 86_400}; HttpOnly; SameSite=Lax${secure}`);
-  return res;
+  return remember(json({ ok: true }), request, player);
 }
 
 export interface PublicAnswer { key: string; label: string; count: number }
@@ -175,10 +184,18 @@ export async function closedDays(env: Env, today: string): Promise<{ day: string
   return rows.results;
 }
 
-/** Daily clean-up: cuts the link between a player id and old answers. Totals stay. */
+/**
+ * Daily clean-up: cuts the link between a player id and old answers. Totals stay, but wordings
+ * that never reached 5 people could be personal, so they fold into one unnamed total.
+ */
 export async function forgetOldLinks(env: Env, now: number): Promise<void> {
   const before = addDays(dayOf(now), -KEEP_LINK_DAYS);
+  const rare = `day < ?1 AND key <> '' AND (SELECT SUM(t.count) FROM daily_tally t WHERE t.day = daily_tally.day AND t.prompt = daily_tally.prompt AND t.key = daily_tally.key) < ${MIN_PUBLIC}`;
   await env.DB.batch([
+    env.DB.prepare(`INSERT INTO daily_tally (day, prompt, key, variant, valid, count) SELECT day, prompt, '', '', 0, SUM(count) FROM daily_tally WHERE ${rare} GROUP BY day, prompt
+      ON CONFLICT (day, prompt, key, variant) DO UPDATE SET count = count + excluded.count`).bind(before),
+    // Rows of one answer differ by wording, and each delete would change its siblings' sum, so pick them all first.
+    env.DB.prepare(`DELETE FROM daily_tally WHERE (day, prompt, key) IN (SELECT day, prompt, key FROM daily_tally WHERE day < ?1 AND key <> '' GROUP BY day, prompt, key HAVING SUM(count) < ${MIN_PUBLIC})`).bind(before),
     env.DB.prepare('DELETE FROM daily_answer WHERE day < ?').bind(before),
     env.DB.prepare('DELETE FROM daily_play WHERE day < ?').bind(before),
   ]);

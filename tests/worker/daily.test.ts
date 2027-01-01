@@ -65,6 +65,13 @@ describe('playing', () => {
     const res = await submit(undefined, five('phone'));
     expect(res.headers.get('Set-Cookie')).toMatch(/^player=[0-9a-f]{32}; .*HttpOnly.*SameSite=Lax.*Secure/);
   });
+  it('gives the id with the prompts, so a resend after lost signal counts once', async () => {
+    const id = /player=([0-9a-f]{32})/.exec((await call('/api/daily')).headers.get('Set-Cookie')!)![1]!;
+    await submit(id, five('phone'));
+    await submit(id, five('phone'));
+    expect((await env.DB.prepare('SELECT players FROM daily_day').first<{ players: number }>())!.players).toBe(1);
+    expect((await call('/api/daily', { player: id })).headers.get('Set-Cookie')).toBeNull();
+  });
   it('ignores a made-up cookie', async () => {
     const res = await submit("x'; DROP TABLE", five('phone'));
     expect(res.headers.get('Set-Cookie')).toMatch(/^player=[0-9a-f]{32};/);
@@ -148,6 +155,14 @@ describe('thresholds, checked on the raw page', () => {
     await env.DB.prepare("INSERT INTO hidden_answer (key) VALUES ('badger')").run();
     expect(await results(30)).not.toContain('badger');
   });
+  it('hides wordings whose disguise is lost when symbols are stripped', async () => {
+    await crowd(1, 31, (i) => (i <= 10 ? 'sh!t' : i <= 20 ? 'f@ggot' : 'phone'));
+    const html = await results(30);
+    expect(html).toContain('phone');
+    expect(html).not.toMatch(/sh t|f ggot/);
+    await submit(50, five('call 555 010 9999'));
+    expect(await env.DB.prepare("SELECT 1 FROM hidden_answer WHERE key LIKE '%555%'").first()).toBeNull();
+  });
   it('escapes what players type', async () => {
     await submit(1, five('<img src=x onerror=1>'));
     const html = await results(1);
@@ -207,6 +222,31 @@ describe('spoilers', () => {
   });
 });
 
+describe('floods', () => {
+  const create = async (address: string) => (await call('/rooms', { method: 'POST', limit: address })).headers.get('Location')!;
+  it('treats one IPv6 home network as one address', async () => {
+    const made: string[] = [];
+    for (let i = 1; i <= 14; i++) made.push(await create(`2001:db8:1:2::${i.toString(16)}`));
+    expect(made.filter((l) => l.startsWith('/r/'))).toHaveLength(10);
+    expect(await create('2001:db8:1:3::1')).toMatch(/^\/r\//);
+  });
+  it('does not let error reports use up the daily allowance', async () => {
+    const limit = '203.0.113.77';
+    for (let i = 0; i < 25; i++) await call('/api/oops', { limit, body: { name: 'TypeError', screen: 'party' } });
+    expect((await call('/api/daily', { player: 1, limit, body: { day: DAY, answers: five('phone') } })).status).toBe(200);
+  });
+  it('refuses a huge body without reading it', async () => {
+    let pulled = 0;
+    const body = new ReadableStream({ pull(c) { pulled++; if (pulled > 200) c.close(); else c.enqueue(new Uint8Array(1024).fill(97)); } });
+    const res = await worker.fetch(
+      new Request(`${ORIGIN}/api/daily`, { method: 'POST', body, headers: { Origin: ORIGIN } }) as Parameters<typeof worker.fetch>[0],
+      { ...env, TEST_HOOKS: '1' }, createExecutionContext(),
+    );
+    expect(res.status).toBe(400);
+    expect(pulled).toBeLessThan(20);
+  });
+});
+
 describe('error counting', () => {
   it('counts kinds of error and never keeps what was sent', async () => {
     const send = (body: unknown, origin = ORIGIN) => call('/api/oops', { body, origin });
@@ -230,6 +270,14 @@ describe('privacy', () => {
     expect(left.results.map((r) => r.day)).toEqual(['2027-03-11']);
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM daily_play').first<{ n: number }>())!.n).toBe(1);
     expect((await env.DB.prepare('SELECT SUM(count) AS n FROM daily_tally').first<{ n: number }>())!.n).toBe(10);
+  });
+  it('folds wordings few people gave into one unnamed total after 90 days', async () => {
+    await crowd(1, 8, (i) => (i === 1 ? 'my neighbour dave' : 'phone'));
+    await worker.scheduled(createScheduledController({ scheduledTime: new Date(NOON + 91 * 24 * H), cron: '17 0 * * *' }) as Parameters<typeof worker.scheduled>[0], env);
+    const rows = await env.DB.prepare('SELECT key, SUM(count) AS n FROM daily_tally GROUP BY key ORDER BY n').all<{ key: string; n: number }>();
+    expect(rows.results.some((r) => r.key.includes('dave'))).toBe(false);
+    expect(rows.results.some((r) => r.key === 'phone')).toBe(true);
+    expect(rows.results.reduce((t, r) => t + r.n, 0)).toBe(35);
   });
   it('counts people who came back the next day without storing who', async () => {
     await submit(1, five('phone'));

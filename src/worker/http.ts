@@ -45,5 +45,36 @@ export function sameOrigin(request: Request): boolean {
   }
 }
 
-/** Used as a rate limit key only. Never stored or logged. */
-export const clientIp = (request: Request): string => request.headers.get('CF-Connecting-IP') ?? 'local';
+/**
+ * Used as a rate limit key only. Never stored or logged.
+ * A home gets a whole IPv6 /64, so its first four groups count as one address.
+ */
+export function clientKey(request: Request): string {
+  const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
+  if (!ip.includes(':')) return ip;
+  const [head = '', tail] = ip.toLowerCase().split('::');
+  const front = head.split(':').filter(Boolean);
+  const back = tail?.split(':').filter(Boolean) ?? [];
+  const groups = [...front, ...Array<string>(Math.max(0, 8 - front.length - back.length)).fill('0'), ...back];
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':');
+}
+
+/** A body as text, or null once it passes the limit. Stops reading there. */
+export async function readText(request: Request, max: number): Promise<string | null> {
+  if (Number(request.headers.get('Content-Length') ?? 0) > max) return null;
+  const reader = (request.body as ReadableStream<Uint8Array> | null)?.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  let size = 0;
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
+}

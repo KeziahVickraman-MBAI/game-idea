@@ -8,6 +8,7 @@ export interface Env {
   LIMIT_CREATE: RateLimit;
   LIMIT_JOIN: RateLimit;
   LIMIT_WRITE: RateLimit;
+  LIMIT_REPORT: RateLimit;
   ADS_ENABLED: string;
   ADSENSE_CLIENT: string;
   ADSENSE_SLOT_RESULTS: string;

@@ -6,7 +6,7 @@ import { adPolicy, adsFor, adsOn, adsTxt, type Ads } from './ads';
 import { closedDays, findDay, forgetOldLinks, getDaily, hasPlayed, historyOf, playerOf, postDaily, resultsFor } from './daily';
 import { clock, type Env } from './env';
 import { html } from './html';
-import { page, redirect, sameOrigin } from './http';
+import { page, readText, redirect, sameOrigin } from './http';
 import { allowed } from './limits';
 import { count, postError } from './metrics';
 import { about, contact, howToPlay, notFound, privacy, terms } from './pages/content';
@@ -79,8 +79,7 @@ async function publicPrompt(request: Request, env: Env, day: string, promptId: s
 async function postReport(request: Request, env: Env, url: URL): Promise<Response> {
   if (!sameOrigin(request)) return new Response('Forbidden', { status: 403 });
   if (!(await allowed(env, env.LIMIT_WRITE, request))) return new Response('Too many reports. Try again in a minute.', { status: 429 });
-  const body = await request.text();
-  const form = new URLSearchParams(body.length > 2000 ? '' : body);
+  const form = new URLSearchParams((await readText(request, 2000)) ?? '');
   const [day, prompt, answer] = ['day', 'prompt', 'answer'].map((k) => form.get(k) ?? '') as [string, string, string];
   const result = await publicPrompt(request, env, day, prompt);
   if (!result?.popular.some((a) => a.key === answer)) return page(notFound(), url.host, { status: 400 });

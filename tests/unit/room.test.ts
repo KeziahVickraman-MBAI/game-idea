@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { revealLength } from '../../src/shared/reveal';
-import { DURATIONS, nextWake, ROUND_MODES } from '../../src/shared/room';
+import { DURATIONS, expired, nextWake, ROUND_MODES } from '../../src/shared/room';
 import { Sim } from './sim';
 
 describe('lobby', () => {
@@ -19,6 +19,19 @@ describe('lobby', () => {
     expect(s.state.players.map((p) => p.name).slice(0, 3)).toEqual(['Ana', 'Ana 2', 'Ana 3']);
     expect(s.join('p8')).toBe('full');
     expect(s.state.players).toHaveLength(8);
+  });
+  it('frees a code nobody used after 30 minutes, and a used room 24 hours after the last thing anyone did', () => {
+    const empty = new Sim();
+    expect(expired(empty.state, empty.state.lastActivity + 30 * 60_000 - 1, DURATIONS)).toBe(false);
+    expect(expired(empty.state, empty.state.lastActivity + 30 * 60_000, DURATIONS)).toBe(true);
+    const s = new Sim(3);
+    const used = s.state.lastActivity;
+    s.wait(3_600_000);
+    s.drop('p1');
+    s.connect('p1'); // a forgotten tab reconnecting is not activity
+    expect(s.state.lastActivity).toBe(used);
+    expect(expired(s.state, used + 24 * 3_600_000 - 1, DURATIONS)).toBe(false);
+    expect(expired(s.state, used + 24 * 3_600_000, DURATIONS)).toBe(true);
   });
   it('refuses an empty nickname', () => expect(new Sim().join('p0', ' \u200B ')).toBe('badName'));
   it('gives a dropped player\'s seat away only when the lobby is full', () => {

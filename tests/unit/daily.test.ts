@@ -84,6 +84,12 @@ describe('words', () => {
     for (const bad of ['fuck', 'F.u.c.k', 'fuuuck', 'sh1t', 'a shitty day', 'f u c k']) expect(isClean(bad), bad).toBe(false);
     for (const ok of ['phone', 'scunthorpe', 'assassin', 'class', 'cocktail', 'grape', 'shiitake', 'peacock', 'therapist', 'dickens', 'analysis', 'hello']) expect(isClean(ok), ok).toBe(true);
   });
+  it('catches disguises that only show in the raw text, joined words and look-alike letters', () => {
+    for (const bad of ['sh!t', 'f@ggot', 'n!gger', 'f*ck', 'sh*t', 'f**k', 'f ck', 'fuckyou', 'whatthefuck', 'kill yourself', 'go hang yourself', 'kys', 'fu\u0441k', 'n gger'])
+      expect(isClean(bad), bad).toBe(false);
+    for (const ok of ['rock climbing', 'my ex', 'be yourself', 'wi-fi', "i'm fine", 'café', 'телефон', 'snigger', 'niger', 'a duck', 'the o.c.', 'push it', 'sh', 'kill time', 'mr bean'])
+      expect(isClean(ok), ok).toBe(true);
+  });
 });
 
 describe('buildProfile', () => {
