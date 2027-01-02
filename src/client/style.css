@@ -40,6 +40,7 @@ h1:focus { outline: none; }
 .game[data-mode='hide'] { --flood: var(--mint); }
 .game[data-mode='bluff'] { --flood: var(--violet); --on: var(--paper); --veil: rgb(255 255 255 / 0.16); }
 .game[data-mode='charades'] { --flood: var(--sky); }
+.game[data-mode='crackit'] { --flood: #ff9a4d; }
 .game[data-mode='bluff'] :focus-visible { outline-color: var(--paper); }
 #app { display: flex; flex-direction: column; min-height: var(--screen, 100dvh); max-width: 560px; margin: 0 auto; padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
 .game main { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 4px 0 calc(16px + env(safe-area-inset-bottom)); min-width: 0; }
@@ -303,11 +304,42 @@ label { font-weight: 800; }
 .game main.headsup { position: fixed; inset: 0; z-index: 10; max-width: none; padding: 0; background: var(--sun); color: var(--ink); }
 .turned { position: absolute; top: 50%; left: 50%; width: var(--screen, 100dvh); height: 100vw; transform: translate(-50%, -50%) rotate(90deg); display: flex; flex-direction: column; padding: 10px max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
 .turned-clock { position: absolute; top: 10px; right: 24px; font: 400 2rem/1 var(--display); }
-.turned .marks { grid-template-columns: 1fr 1fr; }
-.turned .marks button { min-height: 76px; }
+/* They tap blind, so each half of the screen is a button, with the word lying on top. */
+.turned .marks { position: absolute; inset: 0; grid-template-columns: 1fr 1fr; gap: 0; }
+.turned .marks button { border-radius: 0; padding: 0 0 16px; display: flex; align-items: flex-end; justify-content: center; }
+.turned .marks button:active { transform: none; background: var(--paper); color: var(--ink); }
+.turned .mark-pass { background: rgb(26 16 54 / 0.12); }
+.turned .mark-got { background: none; color: inherit; }
+.turned .big-word { position: relative; z-index: 1; pointer-events: none; margin-bottom: 44px; }
+.turned-clock { z-index: 1; pointer-events: none; }
 @media (orientation: landscape) { .turned { width: 100%; height: 100%; transform: translate(-50%, -50%); } }
 /* A short screen gives the word what room there is. */
 @media (max-height: 560px) { .acting .standing, .acting .mode-tag { display: none; } .acting .big-word { flex-basis: 90px; } .marks button { min-height: 64px; } }
+
+/* ---------- Crack It ---------- */
+.thing { display: block; overflow: visible; max-width: 100%; }
+.thing-red { fill: #ff4f66; } .thing-blue { fill: #4db2ff; } .thing-green { fill: #2fc46b; } .thing-yellow { fill: #ffd83d; }
+.thing-purple { fill: #a06bff; } .thing-orange { fill: #ff8a2b; } .thing-pink { fill: #ffa3d5; } .thing-white { fill: #fff; }
+.game main.cracking { gap: 12px; }
+.board { list-style: none; margin: 0; padding: 8px 4px; display: grid; gap: 0; border-radius: 22px; background: var(--paper); color: var(--ink); width: 100%; }
+.board li { min-width: 0; }
+.board button, .board.still li { display: grid; justify-items: center; align-content: center; gap: 4px; width: 100%; min-width: 44px; min-height: 84px; padding: 4px 1px; border: 0; border-radius: 14px; background: none; font-size: 0.875rem; font-weight: 800; }
+.board button { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.board button .thing { transition: transform 0.15s var(--pop); }
+.board .held { background: var(--sun); }
+.board .held .thing { transform: translateY(-5px) scale(1.12); }
+.board .touched { background: #efe9fb; }
+.board.still li { animation: drop 0.4s var(--pop) backwards; }
+.ends { display: flex; justify-content: space-between; gap: 8px; padding: 6px 6px 0; font-weight: 700; font-size: 0.9375rem; }
+.ends span:nth-child(2) { text-align: center; min-width: 0; }
+.clues { display: grid; gap: 8px; }
+.clues ul { list-style: none; padding: 0; display: grid; gap: 8px; }
+.clues li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: rgb(255 255 255 / 0.5); font-weight: 800; font-size: 1.125rem; line-height: 1.25; }
+.about { flex: none; display: flex; gap: 4px; }
+.wrong-try { text-align: center; animation: wobble 0.09s 5 alternate; }
+.actions .locked { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; }
+.board button span, .board.still li span { white-space: nowrap; }
+.board:has(li:nth-child(7)) span { font-size: clamp(0.6875rem, 3.3vw, 0.875rem); }
 
 /* With a keyboard open, keep only the clock, the prompt and the box. iOS overlays the page,
    so a script sets the attribute. Android shrinks the page, so the media query is enough. */

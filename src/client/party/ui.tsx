@@ -34,6 +34,7 @@ export function MuteButton() {
 /** How far through the game we are, for the dots. */
 function progressOf(v: RoomView): { what: string; index: number; total: number } | null {
   if (v.round) return { what: 'Round', index: v.round.index, total: v.round.total };
+  if (v.crack && v.phase !== 'final') return { what: 'Puzzle', index: v.crack.level, total: v.crack.total };
   if (v.charades && v.phase !== 'final') return { what: 'Turn', index: v.charades.turn - 1, total: v.charades.total };
   return null;
 }
@@ -86,8 +87,7 @@ export function Timer({ view, net, length }: Screen & { length: number }) {
 }
 
 /** Who has locked in. Names are spoken; sighted players see faces light up. */
-export function LockedIn({ view, ids }: { view: RoomView; ids: string[] }) {
-  const done = view.round!.lockedIn;
+export function LockedIn({ view, ids, done = view.round?.lockedIn ?? [], word = 'locked in' }: { view: RoomView; ids: string[]; done?: string[]; word?: string }) {
   const count = ids.filter((id) => done.includes(id)).length;
   return (
     <div class="locked">
@@ -99,12 +99,12 @@ export function LockedIn({ view, ids }: { view: RoomView; ids: string[] }) {
           return (
             <li key={id} class={ready ? 'ready' : ''}>
               <Avatar seat={p.seat} size={34} off={!p.connected} />
-              <span class="sr-only">{p.name}{ready ? ', locked in' : p.connected ? ', thinking' : ', offline'}</span>
+              <span class="sr-only">{p.name}{ready ? `, ${word}` : p.connected ? ', thinking' : ', offline'}</span>
             </li>
           );
         })}
       </ul>
-      <p>{count} of {ids.length} locked in</p>
+      <p>{count} of {ids.length} {word}</p>
     </div>
   );
 }

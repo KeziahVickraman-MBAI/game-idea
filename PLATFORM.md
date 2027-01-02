@@ -56,12 +56,12 @@ A locked phone looks like a drop, and some waits have no clock. So:
 
 | Waiting for | If their phone is away |
 | --- | --- |
-| Deep spotlight | The talk goes on. After 10s the host gets "Carry on without Ana" |
+| Deep spotlight | The talk goes on. The host gets a "Carry on without Ana" button |
 | Deep guesses | Only phones here are waited for. The speaker can start at any time |
 | Deep level vote | Counts as "not yet" after 10s. Nothing is decided until everyone is counted |
 | Crack It ready | Only phones here are needed |
 | Crack It clues | After 15s their clues are copied to the others. At once if they leave for good |
-| Charades performer, before the turn | After 10s the host can skip them |
+| Charades performer, before the turn | The host can skip them straight away |
 | Charades performer, during the turn | The clock runs out as normal |
 
 The host can also end any game at any time. Phones are asked to stay awake while a game is on.

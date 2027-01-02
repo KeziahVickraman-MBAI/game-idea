@@ -2,6 +2,7 @@ import type { WebSocket } from 'ws';
 import { inGame, isBusy } from '../shared/games/index';
 import { CONTENT } from '../shared/prompts';
 import { CLOSE, parseMessage, PING, PONG, type RoomError, type ServerMessage } from '../shared/protocol';
+import { gameOf } from '../shared/state';
 import { createRoom, endOfLife, expired, MAX_PLAYERS, nextWake, reduce, type Durations, type RoomEvent } from '../shared/room';
 import { viewFor } from '../shared/view';
 import type { RoomRecord, Store } from './store';
@@ -176,9 +177,10 @@ class LiveRoom {
   }
 
   private async hear(ws: WebSocket, c: Connection, raw: string | null): Promise<void> {
-    if (ws.readyState !== ws.OPEN) return;
-    if (!this.alive()) return this.turnAway(ws);
     const msg = raw === null ? null : parseMessage(raw);
+    // Phones hang up straight after saying they are leaving. They still meant it.
+    if (ws.readyState !== ws.OPEN && msg?.type !== 'leave') return;
+    if (!this.alive()) return this.turnAway(ws);
     if (!msg) return this.send(ws, { type: 'error', error: 'invalid' });
 
     if (msg.type === 'hello') {
@@ -394,7 +396,7 @@ class LiveRoom {
     const seated = s.players.filter((p) => !p.left && !p.bot);
     const playing = inGame(s);
     const full = seated.length >= MAX_PLAYERS && (playing || seated.every((p) => p.connected));
-    this.send(ws, { type: 'needJoin', full, playing, players: seated.filter((p) => p.connected).length });
+    this.send(ws, { type: 'needJoin', full, playing, players: seated.filter((p) => p.connected).length, game: gameOf(s) });
   }
 
   private send(ws: WebSocket, msg: ServerMessage): void {

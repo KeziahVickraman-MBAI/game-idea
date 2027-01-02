@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { CLOSE, PING, PONG, type ClientMessage, type RoomError, type ServerMessage } from '../../shared/protocol';
+import type { GameId } from '../../shared/games/catalogue';
 import type { RoomView } from '../../shared/view';
 import { seats, store } from '../lib/store';
 
 export type Status = 'connecting' | 'join' | 'in' | 'gone' | 'replaced' | 'kicked' | 'left';
-export interface JoinInfo { full: boolean; playing: boolean; players: number }
+export interface JoinInfo { full: boolean; playing: boolean; players: number; game: GameId }
 
 export interface Connection {
   status: Status;

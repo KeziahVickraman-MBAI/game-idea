@@ -68,3 +68,18 @@ Made unattended. Newest at the bottom. Each one is cheap to reverse unless marke
 | 62 | Connect the live Redis and Turso to Vercel's Production environment only. Builds of other branches then stop at the database step. | A test build sharing them would write to real rooms and the real daily. |
 | 63 | The host can start with 1 or 2 players, at the owner's request. Bluff rounds become Hide or Match until three are playing. These games count as `small_games_started` only. | BUILD.md asks for 3 to 8. Nobody can guess with fewer than three, and solo tries would hide whether real groups play again. |
 | 64 | Someone who starts alone plays three bots, at the owner's request. They have "Bot" in their names, answer only from a prompt's known answers, sit out Bluff, never host, give up seats to people, and are gone when more than one person starts the next game. | A lone player had nobody to match and no scoreboard. Bot games stay out of the main counts, and bots never touch the daily. |
+| 65 | One shell and one module per game, described in PLATFORM.md. Sameish keeps its old place in the room record. | Rooms saved before the change still load, and no old test had to change. |
+| 66 | "Start anyway" and bots stay, for Sameish only. The home page and How to play now both say so. | Section 8 asks for rules, copy and behaviour to agree. You asked for both features earlier. |
+| 67 | The Hide list-size rule stays. With 3 to 5 players nobody sees a repeat within three Sameish games. From 6 up they can, until longer lists are approved. | An existing test pins the rule. The drafts already hold enough long lists. |
+| 68 | Charades: the shared target is 3 words per turn. Teams with different numbers of turns are compared by words per turn. | Everyone has exactly one turn, so a team of 3 would otherwise beat a team of 2 by size. |
+| 69 | A Charades turn ends early if every approved word has come up in it. Across turns, the words seen longest ago come back first. | Only 10 words are approved so far. |
+| 70 | A word pack is offered once it has 15 approved words. Until then there is only "A mix". | A smaller pack repeats within one game. |
+| 71 | In Heads up, each half of the guesser's screen is a button. Tilt is off until that player turns it on. | They tap without looking. |
+| 72 | The performer can correct a wrong tap for 15 seconds after the turn. They can also sit out, and nothing is said about it. | People mis-tap, and nobody should be made to act. |
+| 73 | The host can end any game at any time, Sameish included. | A game nobody likes needs a way out. |
+| 74 | Charades and Deep never pause for a sleeping phone. Phones are asked to stay awake during games. | People put phones down while they talk. |
+| 75 | Crack It: puzzles have 5, 6 and 7 things and last 2, 3 and 4 minutes. The third wrong try ends a puzzle. | "Two wrong submissions allowed." |
+| 76 | Every single clue in a puzzle is needed, not just every player's share. | Then any way of dealing them is fair, and sharing out a leaver's clues needs no new puzzle. 21,000 puzzles are checked by a solver, which is itself checked against trying every order. |
+| 77 | A phone away for 15 seconds has its clues copied to the others. It keeps its own. | A dead phone never "leaves", and by design the puzzle can't be solved without it. |
+| 78 | Things are moved by dragging, by tapping twice, or with arrow keys. Moves are sent once, on drop. | Works for everyone, and keeps Redis use low. |
+| 79 | Someone who taps Leave has left, even if their phone hangs up before the server reads it. | Found while testing Crack It. They used to linger as "away". |

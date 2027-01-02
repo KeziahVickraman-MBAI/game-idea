@@ -13,8 +13,6 @@ async function typable(page: Page, label: string, button: RegExp): Promise<void>
     await expect(page.getByLabel(label), where).toBeInViewport({ ratio: 1 });
     await page.getByLabel(label).fill('tea');
     const send = page.getByRole('button', { name: button });
-    // The keyboard's own Go key sends too, but nobody should have to know that.
-    await send.scrollIntoViewIfNeeded();
     await expect(send, where).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), where).toBe(true);
   }

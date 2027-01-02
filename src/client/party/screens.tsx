@@ -46,7 +46,7 @@ export function Join({ net, code }: { net: Connection; code: string }) {
         {problem && <p class="notice" role="alert" id="name-problem">{problem}</p>}
         <button type="submit" class="button" disabled={!name.trim()}>{info.players ? 'Join the room' : 'Open the room'}</button>
       </form>
-      {info.playing && <p class="how">A game is on. You’ll play from the next round.</p>}
+      {info.playing && <p class="how">{info.game === 'sameish' ? 'A game is on. You’ll play from the next round.' : `They’re playing ${GAMES[info.game].name}. Come straight in.`}</p>}
     </main>
   );
 }

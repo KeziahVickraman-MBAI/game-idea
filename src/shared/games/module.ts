@@ -15,6 +15,8 @@ export interface GameModule {
   start(s: RoomState, ctx: Context, metrics: string[]): void;
   /** Checks that this person may do this now, then does it. */
   intent(s: RoomState, me: Player, i: Intent, ctx: Context): RoomError | undefined;
+  /** Anything that has come due inside a phase. Returns whether it changed the room. */
+  chore?(s: RoomState, ctx: Context): boolean;
   /** When this phase ends by itself. */
   cutoff(s: RoomState, d: Durations): number | null;
   /** Whether everyone this phase waits for is done. */

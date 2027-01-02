@@ -10,6 +10,7 @@ import { trackViewport } from '../lib/viewport';
 import { Answer, Guess, ModeCard } from './play';
 import { Reveal } from './reveal';
 import { Acting, CharadesFinal, Countdown, Ready, TurnOver } from './charades';
+import { Cracked, CrackFinal, Cracking, PuzzleCard } from './crackit';
 import { Final, Join, Lobby, Paused, Scores } from './screens';
 import { useAwake } from './shell';
 import { guestHistory, useRoom } from './socket';
@@ -20,6 +21,7 @@ type Screens = Partial<Record<Phase, (s: Screen) => JSX.Element>>;
 const SCREENS: Record<GameId, Screens> = {
   sameish: { modeCard: ModeCard, answering: Answer, guessing: Guess, reveal: Reveal, scores: Scores, final: Final },
   charades: { ready: Ready, countdown: Countdown, acting: Acting, turnOver: TurnOver, final: CharadesFinal },
+  crackit: { puzzleCard: PuzzleCard, cracking: Cracking, cracked: Cracked, final: CrackFinal },
 };
 
 function Message({ title, body, retry }: { title: string; body: string; retry?: () => void }) {

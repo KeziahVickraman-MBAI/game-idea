@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test';
 import { clean, closeAll, fits, openRoom, pickGame, type Seat } from './helpers';
 
 const shoot = async (s: Seat, name: string) => {
-  if (!process.env.SHOTS) return;
+  // WebKit's screenshots add a style tag, which our own policy rightly reports.
+  if (!process.env.SHOTS || test.info().project.name === 'webkit') return;
   mkdirSync('.shots/charades', { recursive: true });
   await s.page.waitForTimeout(450);
   await s.page.screenshot({ path: `.shots/charades/${name}.png` });
@@ -33,6 +34,15 @@ for (const style of ['Act it', 'Heads up']) {
       await expect(word).toBeVisible();
       const first = await word.innerText();
       for (const s of others) await expect(s.page.locator('body')).not.toContainText(first);
+      if (t === 1) {
+        // The turned, self-sizing screens, at the smallest width.
+        await up.page.setViewportSize({ width: 360, height: 640 });
+        await fits(up.page, 'acting');
+        await clean(up.page, 'acting');
+        const room = await word.evaluate((w) => { const a = w.getBoundingClientRect(); const b = w.parentElement!.getBoundingClientRect(); return a.width <= b.width + 1 && a.height <= b.height + 1; });
+        expect(room, 'the word fits its box').toBe(true);
+        await fits(others[0]!.page, 'watching');
+      }
       if (t === 0) { await shoot(up, `${style}-2-acting`); await shoot(others[0]!, `${style}-2-watching`); }
       await up.page.getByRole('button', { name: 'Got it' }).click();
       await expect(word).not.toHaveText(first);

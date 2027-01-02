@@ -1,5 +1,5 @@
 /** What phones and pages may know about every game. No words, questions or prompts belong here. */
-export type GameId = 'sameish' | 'charades';
+export type GameId = 'sameish' | 'charades' | 'crackit';
 
 export const PACKS = [
   { id: 'actions', name: 'Everyday actions' },
@@ -32,6 +32,11 @@ export const GAMES: Record<GameId, GameInfo> = {
     id: 'charades', name: 'Charades', min: 2, max: 8,
     line: 'Act it out, or guess what’s on your head',
     how: 'One phone shows a word. You get 45 seconds to get through as many as you can. Everyone has one turn.',
+  },
+  crackit: {
+    id: 'crackit', name: 'Crack It', min: 2, max: 8,
+    line: 'Everyone has different clues. Talk.',
+    how: 'Put the shapes in the right order, together. Your clues are only on your phone, so read them out. Three puzzles, and each one is harder.',
   },
 };
 export const GAME_IDS = Object.keys(GAMES) as GameId[];

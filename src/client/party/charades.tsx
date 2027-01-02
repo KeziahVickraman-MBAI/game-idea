@@ -88,13 +88,15 @@ function BigWord({ text }: { text: string }) {
       const w = word.current!;
       let size = Math.min(b.clientHeight * 0.8, b.clientWidth * 0.5);
       // Whole words only, so a long one shrinks the text rather than breaking.
-      for (w.style.fontSize = `${size}px`; size > 20 && (w.scrollWidth > b.clientWidth || w.scrollHeight > b.clientHeight); size *= 0.93) w.style.fontSize = `${size}px`;
+      for (w.style.fontSize = `${size}px`; size > 20 && (w.scrollWidth > b.clientWidth || w.offsetWidth > b.clientWidth || w.offsetHeight > b.clientHeight); size *= 0.93) w.style.fontSize = `${size}px`;
       w.style.fontSize = `${size}px`;
     };
     fit();
     void document.fonts?.ready.then(() => { if (word.current) fit(); });
-    addEventListener('resize', fit);
-    return () => removeEventListener('resize', fit);
+    // The box settles after the window does, so watch the box.
+    const watch = new ResizeObserver(fit);
+    watch.observe(box.current!);
+    return () => watch.disconnect();
   }, [text]);
   return <div class="big-word" ref={box}><h1 ref={word}>{text}</h1></div>;
 }

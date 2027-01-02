@@ -182,6 +182,7 @@ function toLobby(s: RoomState, ctx: Context) {
   s.players = s.players.filter((p) => !p.left && !p.bot);
   s.rounds = [];
   delete s.charades;
+  delete s.crack;
   enter(s, 'lobby', null, ctx);
 }
 
@@ -222,6 +223,7 @@ function settle(s: RoomState, ctx: Context, metrics: string[]): boolean {
   if (s.paused) return false;
 
   const game = moduleOf(s);
+  if (game.chore?.(s, ctx)) return true;
   const cut = game.cutoff(s, d);
   if ((cut === null || now < cut) && !game.early(s, ctx)) return false;
   game.advance(s, ctx, metrics);

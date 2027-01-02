@@ -1,7 +1,8 @@
 import * as v from 'valibot';
 import { MAX_ANSWER, textLength } from './clean';
-import { GAME_IDS, PACKS } from './games/catalogue';
+import { GAME_IDS, PACKS, type GameId } from './games/catalogue';
 import { charadesIntents } from './games/charades';
+import { crackIntents } from './games/crackit';
 
 const round = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(6));
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(24));
@@ -33,6 +34,7 @@ const intents = [
   /** The host ends the game that is on. */
   v.strictObject({ type: v.literal('stop') }),
   ...charadesIntents,
+  ...crackIntents,
   v.strictObject({ type: v.literal('kick'), playerId: id }),
   v.strictObject({ type: v.literal('leave') }),
   v.strictObject({ type: v.literal('end') }),
@@ -67,7 +69,7 @@ export type RoomError =
   | 'notHost' | 'notYours' | 'needPlayers' | 'wrongPhase' | 'stale' | 'invalid' | 'paused' | 'full' | 'badName';
 
 export type ServerMessage =
-  | { type: 'needJoin'; full: boolean; playing: boolean; players: number }
+  | { type: 'needJoin'; full: boolean; playing: boolean; players: number; game: GameId }
   | { type: 'welcome'; token: string }
   /** This socket is about to reach the host's time limit. Open another, then let it go. */
   | { type: 'swap' }

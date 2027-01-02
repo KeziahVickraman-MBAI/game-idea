@@ -1,5 +1,6 @@
 import type { Mode } from './prompts';
 import { CHARADES_DEFAULTS, type CharadesOptions } from './games/charades';
+import type { CrackResult } from './games/crackit';
 import { moduleOf } from './games/index';
 import { needed } from './room';
 import type { Award, Ranked, RoundSummary } from './scoring';
@@ -57,6 +58,26 @@ export interface CharadesView {
   turns?: { player: string; got: number }[];
 }
 
+export interface CrackView {
+  /** Which puzzle, from 0. */
+  level: number;
+  total: number;
+  size: number;
+  /** Left to right, as numbers in THINGS. Empty until the puzzle opens. */
+  board: number[];
+  version: number;
+  moved: { by: string; thing: number } | null;
+  ready: string[];
+  wrong: number;
+  /** Wrong tries left. */
+  spare: number;
+  results: CrackResult[];
+  /** Only ever your own. */
+  clues?: { text: string; about: number[] }[];
+  /** Once the puzzle is over. */
+  answer?: number[];
+}
+
 export interface RoomView {
   code: string;
   game: GameId;
@@ -77,6 +98,7 @@ export interface RoomView {
   players: PlayerView[];
   round?: RoundView;
   charades?: CharadesView;
+  crack?: CrackView;
   final?: { ranking: Ranked[]; awards: Award[] };
 }
 

@@ -1,5 +1,6 @@
 import type { GameId } from './games/catalogue';
 import type { CharadesOptions, CharadesState } from './games/charades';
+import type { CrackState } from './games/crackit';
 import type { Mode, Prompt, Content } from './prompts';
 import type { Answers, Guesses, RoundSummary } from './scoring';
 
@@ -8,7 +9,8 @@ export const MAX_PLAYERS = 8;
 export type SameishPhase = 'modeCard' | 'answering' | 'guessing' | 'reveal' | 'scores';
 /** `final` shows one game's results. Everything else not listed above belongs to the shell. */
 export type CharadesPhase = 'ready' | 'countdown' | 'acting' | 'turnOver';
-export type Phase = 'lobby' | 'final' | SameishPhase | CharadesPhase;
+export type CrackPhase = 'puzzleCard' | 'cracking' | 'cracked';
+export type Phase = 'lobby' | 'final' | SameishPhase | CharadesPhase | CrackPhase;
 
 export const DURATIONS = {
   modeCard: 3000,
@@ -32,6 +34,11 @@ export const DURATIONS = {
   countdown: 3000,
   acting: 45_000,
   turnOver: 15_000,
+  /** The first puzzle. Each one after gets this much more. */
+  puzzle: 120_000,
+  puzzleMore: 60_000,
+  /** When a phone has been away this long, others get copies of its clues. */
+  copyClues: 15_000,
   /** Starting again within this long of the final screen is "straight away". */
   again: 10 * 60_000,
 };
@@ -95,6 +102,7 @@ export interface RoomState {
   /** Sameish. Its rounds so far. */
   rounds: Round[];
   charades?: CharadesState;
+  crack?: CrackState;
 }
 
 export interface Context {
