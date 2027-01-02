@@ -21,6 +21,8 @@ export interface Connection {
 const PING_EVERY = 5000;
 const PONG_WITHIN = 12_000;
 /** A tab hidden this long, with no game on, stops holding a connection until someone looks at it. */
+/** How long a new socket may take to answer before we start over. */
+const SWAP_WITHIN = 10_000;
 const REST_AFTER = 10 * 60_000;
 
 /** Keeps one socket open to the room, and reconnects to the same seat when it drops. */
@@ -45,6 +47,7 @@ export function useRoom(code: string): Connection {
     let timer: number | undefined;
     /** The socket about to take over from the current one. */
     let next: WebSocket | null = null;
+    /** When the swap in progress began. Zero once the new socket has answered. */
     let nextSince = 0;
     let hiddenSince = document.visibilityState === 'visible' ? Infinity : Date.now();
     let resting = false;
@@ -81,8 +84,7 @@ export function useRoom(code: string): Connection {
         if (e.data === PONG) return;
         const msg = JSON.parse(e.data) as ServerMessage;
         if (msg.type === 'swap') return swap();
-        const took = ws === next;
-        if (took) promote(ws);
+        if (ws === next) promote(ws);
         if (msg.type === 'view') {
           offset = Math.max(offset, msg.view.now - Date.now());
           quiet = msg.view.phase === 'lobby' || msg.view.phase === 'final';
@@ -91,7 +93,11 @@ export function useRoom(code: string): Connection {
         } else if (msg.type === 'welcome') seats.set(code, msg.token);
         else if (msg.type === 'needJoin') patch({ status: 'join', online: true, joinInfo: msg, view: null });
         else patch({ error: { code: msg.error, at: Date.now() } });
-        if (took) release();
+        // Our seat is on this socket now, whether we or the old socket's close moved us here.
+        if (!next && held.current) {
+          nextSince = 0;
+          release();
+        }
       };
       ws.onclose = (e) => {
         if (stopped) return;
@@ -104,6 +110,8 @@ export function useRoom(code: string): Connection {
         // The new socket has the seat already. Its first message is on the way.
         if (next) return promote(next);
         socket.current = null;
+        // We were replaced by our own new socket, which then died. Nobody else has the seat.
+        if (e.code === CLOSE.replaced && Date.now() - nextSince < SWAP_WITHIN * 3) return connect();
         ended = e.code === CLOSE.gone || e.code === CLOSE.replaced || e.code === CLOSE.kicked;
         if (e.code === CLOSE.gone) return patch({ status: 'gone', online: false });
         if (e.code === CLOSE.replaced) return patch({ status: 'replaced', online: false });
@@ -133,6 +141,7 @@ export function useRoom(code: string): Connection {
       next = dial();
     };
 
+    /** Starts over. Messages held during a swap stay held, and go out once we are back. */
     const connect = () => {
       clearTimeout(timer);
       if (stopped) return;
@@ -140,7 +149,7 @@ export function useRoom(code: string): Connection {
       resting = false;
       offset = -Infinity;
       dropNext();
-      held.current = null;
+      nextSince = 0;
       const old = socket.current;
       socket.current = null;
       old?.close();
@@ -151,10 +160,8 @@ export function useRoom(code: string): Connection {
     finish.current = () => { ended = true; clearTimeout(timer); };
 
     const beat = setInterval(() => {
-      if (next && Date.now() - nextSince > PING_EVERY) {
-        dropNext();
-        release();
-      }
+      // The new socket may have our seat by now, so going back to the old one is not safe.
+      if (next && Date.now() - nextSince > SWAP_WITHIN) return connect();
       const ws = socket.current;
       if (!ws) return;
       if (Date.now() - heard > PONG_WITHIN) {

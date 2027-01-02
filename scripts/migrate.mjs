@@ -34,7 +34,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const where = process.env.VERCEL_ENV ?? 'this';
     console.error(`\nThe code built fine, but the ${where} environment is missing: ${missing.join(' and ')}.`);
     console.error('In your Vercel project, open Storage, add what is missing and connect it to this project for');
-    console.error('Production and Preview, with no custom prefix. Then redeploy.\n');
+    console.error('Production, with no custom prefix. Then redeploy.\n');
     process.exit(1);
   }
   const done = await migrate(url, process.env.TURSO_AUTH_TOKEN);

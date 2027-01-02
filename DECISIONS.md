@@ -65,3 +65,4 @@ Made unattended. Newest at the bottom. Each one is cheap to reverse unless marke
 | 59 | A tab hidden for 10 minutes outside a game stops reconnecting until someone looks at it. | An open connection keeps a Vercel server running, and costs Redis commands. |
 | 60 | Rate limits count in Redis, next to the IP address, for one minute. The privacy page says so. | Separate servers have to share the count. |
 | 61 | Database changes run as part of the Vercel build, which stops with instructions if no database is connected. | One less step to forget. |
+| 62 | Connect the live Redis and Turso to Vercel's Production environment only. Builds of other branches then stop at the database step. | A test build sharing them would write to real rooms and the real daily. |

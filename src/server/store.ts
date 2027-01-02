@@ -4,6 +4,8 @@ import type { RoomState } from '../shared/room';
 /** What Redis holds for one room. `v` only ever rises, even when a code is used again. */
 export interface RoomRecord {
   v: number;
+  /** Names the write that made this version, so a server can recognise its own. */
+  by?: string;
   state: RoomState;
   /** The one connection that speaks for each player. The newest tab wins, on whichever server it is. */
   seats: Record<string, { id: string; at: number }>;

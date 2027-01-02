@@ -65,7 +65,7 @@ The full list is in DECISIONS.md.
 You need a Vercel account connected to GitHub. It adds two services, Upstash and Turso, which both have free plans.
 
 1. In Vercel, choose **Add New, Project**, import `game-idea` and press Deploy. Leave the build settings alone. **This first deploy fails on purpose**: it says there is no database yet.
-2. In the project, open **Storage**. Add **Upstash for Redis**, then **Turso**, and connect both to the project for Production and Preview. Leave any custom prefix box empty. Pick the region nearest your players, and the same one for both if you can.
+2. In the project, open **Storage**. Add **Upstash for Redis**, then **Turso**, and connect both to the project for **Production only**, or test builds of other branches would use your live data. Leave any custom prefix box empty. Pick the region nearest your players, and the same one for both if you can.
 3. In **Settings, Functions**, set the function region to match. The default is Washington DC, which would feel slow from Asia.
 4. In **Settings, Environment Variables**, check that `REDIS_URL`, `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are there. Then add:
    - `CRON_SECRET`: a long random string, such as what `openssl rand -hex 32` prints. Without it, the daily clean-up that the privacy page promises never runs.
