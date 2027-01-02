@@ -251,7 +251,7 @@ describe('charades when people come and go', () => {
     const s = new Act(6, { teams: true });
     const first = s.playTurn(3);
     s.next();
-    const waiting = s.c.performer === 'p3' ? 'p2' : ['p3', 'p2', 'p1'].find((id) => id !== first && id !== s.c.performer)!;
+    const waiting = ['p5', 'p4', 'p3'].find((id) => id !== first && id !== s.c.performer)!;
     s.do(waiting, { type: 'leave' });
     const host = () => s.view(s.state.hostId!).charades!;
     expect(host().teams!.flatMap((t) => t.players)).not.toContain(waiting);
