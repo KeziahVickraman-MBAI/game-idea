@@ -9,6 +9,8 @@ import { useSeconds } from './hooks';
 export interface Screen { view: RoomView; net: Connection }
 export const find = (v: RoomView, id: string): PlayerView | undefined => v.players.find((p) => p.id === id);
 export const nameOf = (v: RoomView, id: string): string => (id === v.you ? 'You' : find(v, id)?.name ?? 'Someone');
+/** Ana, Ben and Chidi. */
+export const list = (names: readonly string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 export const isHost = (v: RoomView): boolean => v.hostId === v.you;
 
 /** The screen's heading. Takes focus so keyboards and screen readers land here after a change. */

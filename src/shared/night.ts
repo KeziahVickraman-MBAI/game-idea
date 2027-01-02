@@ -131,7 +131,9 @@ export function refreshLineup(s: RoomState): void {
 /** Takes the host's own choice of games. */
 export function setLineup(s: RoomState, games: readonly GameId[]): void {
   const n = s.night!;
-  const rounds = (n.minutes ?? 30) > 15 ? 2 : 1;
+  // Deep stays as long as it was, even if it was taken out and put back.
+  const fresh = (): Slot[] => buildLineup(s.options!.group!, n.mood!, n.minutes!, Math.max(2, seated(s).length));
+  const rounds = (n.lineup.find((x) => x.game === 'deep') ?? (s.options?.group && n.mood && n.minutes ? fresh().at(-1) : undefined))?.rounds ?? 1;
   n.lineup = games.map((game, i): Slot => (game === 'deep' ? { game, rounds } : game === 'charades' ? { game, style: games.indexOf(game) === i ? 'act' : 'headsup' } : { game }));
   n.edited = true;
 }

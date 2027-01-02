@@ -70,7 +70,7 @@ function run(seed: number, size: number) {
     if (q < .01) return { type: 'stop' };
     if (q < .02) return { type: 'kick', playerId: P(ids) };
     if (q < .03 && v.notes.length) return { type: 'note.forget', note: P(v.notes).id };
-    if (q < .06) return P([{ type: 'start', step }, { type: 'night.next', step }, { type: 'night.skip', step }, { type: 'end' }, { type: 'lobby' }, { type: 'set', teams: R() < .5, style: 'headsup' }, { type: 'deep.skip', step }, { type: 'charades.skip', step }, { type: 'deep.done', step }, { type: 'deep.show', step }, { type: 'deep.vote', step, yes: true }, { type: 'bonus.pick', step, player: P(ids) }, { type: 'crack.ready', step, board: 0, on: true }] as Intent[]);
+    if (q < .06) return P([{ type: 'start', step }, { type: 'night.next', step }, { type: 'night.skip', step }, { type: 'end' }, { type: 'lobby' }, { type: 'set', teams: R() < .5, style: 'headsup' }, { type: 'deep.skip', step }, { type: 'charades.skip', step }, { type: 'deep.done', step }, { type: 'deep.show', step }, { type: 'deep.vote', step, yes: true }, { type: 'bonus.pick', step, player: P(ids) }, { type: 'crack.ready', step, board: 0, on: true }, { type: 'crack.check', step, board: v.crack?.version ?? 0 }] as Intent[]);
     switch (v.phase) {
       case 'lobby': return host ? { type: 'start', step } : null;
       case 'bridge': return host ? (R() < .9 ? { type: 'start', step } : { type: 'night.skip', step }) : null;
@@ -105,7 +105,16 @@ function run(seed: number, size: number) {
         if (!parseMessage(JSON.stringify(i))) continue;
         const was = s.state.hostId, before = s.state;
         const e = s.do(p.id, i); trace.push(`${p.id} ${JSON.stringify(i)}=${e ?? 'ok'}`);
-        if (!e && HOSTONLY.includes(i.type) && was !== p.id) fail('nonhost did ' + i.type);
+        // The one exception: anyone may move on when it is the host who is being waited for.
+        const hostAwaited = i.type === 'deep.skip' && before.deep?.order[0] === was;
+        if (!e && HOSTONLY.includes(i.type) && was !== p.id && !hostAwaited) fail('nonhost did ' + i.type);
+        // ... and then only after a wait, while the host's phone is still on.
+        if (!e && (hostAwaited || (i.type === 'charades.skip' && before.charades!.order[0] === was)) && was !== p.id) {
+          const talking = ['deepTalk', 'deepShow'].includes(before.phase);
+          if (!before.players.find((q) => q.id === was)!.connected || s.now < before.startedAt + (talking ? 300_000 : i.type === 'deep.skip' ? 60_000 : 15_000)) fail('guest rushed the host: ' + i.type);
+        }
+        if (!e && i.type === 'crack.check' && was !== p.id && (before.crack!.ready.includes(was!) || before.crack!.ready.length * 2 <= before.players.filter((q) => !q.left).length)) fail('guests checked without most people');
+        if (!e && i.type === 'charades.skip' && ![was, before.charades!.order[0]].includes(p.id) && before.charades!.order[0] !== was) fail('nonhost skipped a turn');
         if (e && before !== s.state) fail('error changed state');
         if (!e) cov['ok:' + i.type] = (cov['ok:' + i.type] ?? 0) + 1;
         if (R() < .1) { check(); const ph = s.phase; const e2 = s.do(p.id, i); if (!e2 && ph !== s.phase) fail(`double ${i.type} moved ${before.phase}->${ph}->${s.phase}`); }

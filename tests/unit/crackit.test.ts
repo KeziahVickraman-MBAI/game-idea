@@ -206,6 +206,31 @@ describe('crack it when people come and go', () => {
       expect(check()).toBe('invalid');
     }
   });
+  it('lets someone who is ready check it when the host is the one holding things up', () => {
+    const s = new Crack(3);
+    s.ready('p1'); s.ready('p2');
+    const check = () => s.do('p1', { type: 'crack.check', step: s.step, board: s.seen('p1').version });
+    expect(check()).toBe('invalid');
+    s.wait(16_000);
+    expect(check()).toBeUndefined();
+    expect(s.c.wrong + s.c.results.length).toBe(1);
+  });
+  it('never lets one person use up the tries without the host', () => {
+    for (const n of [2, 4]) {
+      const s = new Crack(n);
+      s.ready('p1');
+      if (n === 4) s.ready('p2');
+      s.wait(16_000);
+      expect(s.do('p1', { type: 'crack.check', step: s.step, board: s.seen('p1').version })).toBe('notHost');
+    }
+  });
+  it('forgets who moved what once an order has been tried', () => {
+    const s = new Crack(3);
+    s.wrong();
+    expect(s.phase).toBe('cracking');
+    expect(s.c.wrong).toBe(1);
+    expect(s.seen().moved ?? null).toBeNull();
+  });
   it('keeps every clue in reach however often phones nap', () => {
     const s = new Sim(4);
     s.do('p0', { type: 'set', game: 'crackit' });

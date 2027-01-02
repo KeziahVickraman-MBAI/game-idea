@@ -99,8 +99,8 @@ export interface DeepView {
   guesses?: { by: string; text: string }[];
   /** The speaker may keep a few words for later. Nobody else is told. */
   canKeep?: true;
-  /** Who has voted, never how. */
-  voted?: string[];
+  /** How many have voted. Never who, and never how. */
+  voted?: number;
   yourVote?: boolean;
   moved?: boolean;
 }

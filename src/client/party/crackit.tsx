@@ -178,7 +178,7 @@ export function Cracking({ view, net }: Screen) {
           type="button" class={`button${ready ? ' is-locked' : ''}`} aria-pressed={ready} disabled={view.paused}
           onClick={() => { play(ready ? 'tap' : 'lock'); net.send({ type: 'crack.ready', step: view.step, board: c.version, on: !ready }); }}
         >{ready ? 'Ready. Tap to undo' : 'This is right. I’m ready'}</button>
-        {isHost(view) && enough && still && <button type="button" class="button quiet" onClick={() => net.send({ type: 'crack.check', step: view.step, board: c.version })}>Check it without {missing.length === 1 ? nameOf(view, missing[0]!) : 'the others'}</button>}
+        {(isHost(view) || (!c.ready.includes(view.hostId ?? '') && c.ready.length * 2 > view.players.filter((p) => !p.left).length)) && enough && still && <button type="button" class="button quiet" onClick={() => net.send({ type: 'crack.check', step: view.step, board: c.version })}>Check it without {missing.length === 1 ? nameOf(view, missing[0]!) : 'the others'}</button>}
       </footer>
     </main>
   );

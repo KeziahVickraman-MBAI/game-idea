@@ -2,6 +2,7 @@ import { BRAND } from '../../shared/brand';
 import { GAMES } from '../../shared/games/catalogue';
 import type { RoomView } from '../../shared/view';
 import { SEAT_COLOURS, SHAPES } from '../party/art';
+import { list } from '../party/ui';
 
 const WIDTH = 1080;
 const INK = '#1a1036';
@@ -40,7 +41,7 @@ export async function recapImage(view: RoomView): Promise<Blob | null> {
     display(58);
     const title = wrap(c, h.title, inner);
     text(42);
-    return { title, body: [...(h.who.length ? wrap(c, h.who.map((w) => w.name).join(' and '), inner) : []), ...wrap(c, h.text, inner)] };
+    return { title, body: [...(h.who.length ? wrap(c, list(h.who.map((w) => w.name)), inner) : []), ...wrap(c, h.text, inner)] };
   });
   const tall = (k: (typeof cards)[number]) => 76 + k.title.length * 64 + k.body.length * 54;
   // Setting the size wipes the canvas, so everything is measured first.
@@ -79,7 +80,9 @@ export async function recapImage(view: RoomView): Promise<Blob | null> {
   cards.forEach((k, i) => {
     c.fillStyle = TONES[i % 3]!;
     c.beginPath();
-    c.roundRect(70, y, WIDTH - 140, tall(k), 44);
+    // Square corners before Safari 16.
+    if ('roundRect' in c) c.roundRect(70, y, WIDTH - 140, tall(k), 44);
+    else (c as CanvasRenderingContext2D).rect(70, y, WIDTH - 140, tall(k));
     c.fill();
     c.fillStyle = INK;
     let at = y + 84;

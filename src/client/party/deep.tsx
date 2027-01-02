@@ -16,7 +16,10 @@ const plain = (view: Screen['view'], id: string) => find(view, id)?.name ?? 'Som
 function Frame({ view, net, children, actions }: Screen & { children: ComponentChildren; actions: ComponentChildren }) {
   const d = view.deep!;
   const away = d.spotlight !== '' && !find(view, d.spotlight)?.connected;
+  const talking = view.phase === 'deepTalk' || view.phase === 'deepShow';
   const slow = useStill(view.step, DURATIONS.slowDeep) && d.spotlight !== '' && d.spotlight !== view.you;
+  const silent = useStill(view.step, talking ? DURATIONS.slowTalk : DURATIONS.slowDeep);
+  const canSkip = isHost(view) ? away || slow : d.spotlight === view.hostId && !away && silent;
   return (
     <main class="deep">
       <p class="round-label">{LEVELS[d.level]}</p>
@@ -24,7 +27,7 @@ function Frame({ view, net, children, actions }: Screen & { children: ComponentC
       {children}
       <footer class="actions">
         {actions}
-        {(away || slow) && isHost(view) && <button type="button" class="button quiet" onClick={() => net.send({ type: 'deep.skip', step: view.step })}>Carry on without {plain(view, d.spotlight)}</button>}
+        {canSkip && <button type="button" class="button quiet" onClick={() => net.send({ type: 'deep.skip', step: view.step })}>Carry on without {plain(view, d.spotlight)}</button>}
       </footer>
     </main>
   );
@@ -153,12 +156,12 @@ const DEEPER = { 1: 'Level 2 questions are more personal.', 2: 'Level 3 is for p
 export function Vote({ view, net }: Screen) {
   const d = view.deep!;
   const cast = (yes: boolean) => net.send({ type: 'deep.vote', step: view.step, yes });
-  const here = view.players.filter((p) => !p.left && p.connected).map((p) => p.id);
+  const people = view.players.filter((p) => !p.left).length;
   return (
-    <Frame view={view} net={net} actions={<LockedIn view={view} ids={here} done={d.voted ?? []} word="in" />}>
+    <Frame view={view} net={net} actions={<p class="waiting">{d.voted ?? 0} of {people} in. No answer counts as “Not yet”.</p>}>
       <div class="deep-stage">
         <Title>A level deeper?</Title>
-        <p class="how">{DEEPER[d.level]} {view.players.filter((p) => !p.left).length > 2 ? 'It only happens if everyone says yes. Nobody will see who said what.' : 'It only happens if you both say yes. With just two of you, staying here can give an answer away. That’s fine too.'}</p>
+        <p class="how">{DEEPER[d.level]} {people > 2 ? 'It only happens if everyone says yes. Nobody will see who said what.' : 'It only happens if you both say yes. With just two of you, staying here can give an answer away. That’s fine too.'}</p>
         <div class="pair votes">
           <button type="button" class={`button quiet${d.yourVote === true ? ' chosen' : ''}`} aria-pressed={d.yourVote === true} onClick={() => cast(true)}>Yes</button>
           <button type="button" class={`button quiet${d.yourVote === false ? ' chosen' : ''}`} aria-pressed={d.yourVote === false} onClick={() => cast(false)}>Not yet</button>

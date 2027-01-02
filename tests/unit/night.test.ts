@@ -107,6 +107,17 @@ describe('setting up a night', () => {
     s.do('p0', { type: 'set', mood: 'loud' });
     expect(names(s.night.lineup)).not.toEqual(['crackit', 'deep', 'charades']);
   });
+  it('keeps how long Deep goes on for when something else is changed', () => {
+    const s = new Night(4, 'close', 'deep', 45);
+    const deep = () => s.night.lineup.find((x) => x.game === 'deep')!.rounds;
+    const rounds = deep();
+    expect(rounds).toBe(3);
+    s.lineup('crackit', 'deep');
+    expect(deep()).toBe(rounds);
+    s.lineup('crackit');
+    s.lineup('crackit', 'deep');
+    expect(deep(), 'taken out and put back').toBe(rounds);
+  });
   it('can become one game instead, and back', () => {
     const s = new Night(3);
     s.do('p0', { type: 'set', night: false, game: 'sameish' });
@@ -118,6 +129,18 @@ describe('setting up a night', () => {
 });
 
 describe('a night', () => {
+  it('lets the host take someone who went home off the list between games', () => {
+    const s = new Night(4);
+    s.begin();
+    s.drop('p3');
+    expect(s.do('p1', { type: 'kick', playerId: 'p3' })).toBe('notHost');
+    s.connect('p3');
+    expect(s.do('p0', { type: 'kick', playerId: 'p3', away: true }), 'they just came back').toBe('invalid');
+    s.drop('p3');
+    expect(s.do('p0', { type: 'kick', playerId: 'p3', away: true })).toBeUndefined();
+    expect(s.phase).toBe('bridge');
+    expect(s.view('p0').players.filter((p) => !p.left)).toHaveLength(3);
+  });
   it('runs every game in turn with a bridge between, then a recap, and nothing starts by itself', () => {
     const s = new Night(4, 'new');
     s.lineup('sameish', 'charades', 'crackit', 'deep');

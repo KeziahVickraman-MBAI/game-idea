@@ -52,7 +52,7 @@ const intents = [
   ...charadesIntents,
   ...crackIntents,
   ...deepIntents,
-  v.strictObject({ type: v.literal('kick'), playerId: id }),
+  v.strictObject({ type: v.literal('kick'), playerId: id, away: v.optional(v.literal(true)) }),
   v.strictObject({ type: v.literal('leave') }),
   v.strictObject({ type: v.literal('end') }),
 ] as const;

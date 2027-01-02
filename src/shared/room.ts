@@ -224,6 +224,8 @@ function intent(s: RoomState, id: string, i: Intent, ctx: Context, metrics: stri
       if (inGame(s)) return 'wrongPhase';
       const target = byId(s, i.playerId);
       if (!target || target === me) return 'invalid';
+      // Asked because they were away. They may have just come back.
+      if (i.away && target.connected) return 'invalid';
       remove(s, target, ctx);
       return;
     }

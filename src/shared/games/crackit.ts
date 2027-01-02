@@ -86,7 +86,8 @@ function intent(s: RoomState, me: Player, i: Intent, ctx: Context): RoomError | 
       c.readyAt = ctx.now;
       return;
     case 'crack.check':
-      if (s.hostId !== me.id) return 'notHost';
+      // If it is the host who has wandered off, most of the others can go ahead. One person never can.
+      if (s.hostId !== me.id && (c.ready.includes(s.hostId ?? '') || c.ready.length * 2 <= seated(s).length)) return 'notHost';
       if (s.phase !== 'cracking') return 'wrongPhase';
       if (i.board !== c.version) return 'stale';
       // At least half agree, and nobody has changed their mind for a while.
@@ -129,6 +130,7 @@ function check(s: RoomState, c: CrackState, ctx: Context): void {
   if (!right) {
     c.wrong++;
     c.version++;
+    c.moved = null;
   }
   if (right || c.wrong > SPARE) finish(s, c, right ? 'solved' : 'wrong', ctx);
 }
@@ -204,7 +206,7 @@ export const crackit: GameModule = {
     const clues = c.hands[p.id] ?? [];
     delete c.hands[p.id];
     c.ready = c.ready.filter((id) => id !== p.id);
-    if (c.moved?.by === p.id) c.moved = null;
+    c.moved = null;
     share(s, c, clues, p.id);
     // Time to read out what they were just dealt, before anything is checked.
     if (clues.length && s.phase === 'cracking') {

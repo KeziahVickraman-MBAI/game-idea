@@ -156,7 +156,7 @@ Not checked: Vercel's real network, and Upstash's and Turso's real services.
 
 ## Round 1
 
-All 12 nights passed, and so did 1,600 random games. **Critical: none. High: three. Medium: nine. Low: eleven.** All fixed.
+All 12 nights passed. **Critical: none. High: three. Medium: nine. Low: eleven.** All fixed.
 
 | Severity | Finding | Result |
 | --- | --- | --- |
@@ -180,3 +180,42 @@ All 12 nights passed, and so did 1,600 random games. **Critical: none. High: thr
 | low | "12 of 6 words", "0 of 3 cracked" on the recap, bridges without the rules, and unclear wording in three places | fixed |
 
 Found by me along the way: twelve bonus questions in a row at the end of a night, bonus questions with two right answers, and a game missing from the registry depending on which file loaded first. All fixed and tested.
+
+## Round 2
+
+A fresh reviewer, 800 more random nights. **Critical: none. High: none. Medium: four. Low: eight.** All fixed. The random nights failed on one of them (the team lists), which round 1 wrongly reported as clean.
+
+| Severity | Finding | Result |
+| --- | --- | --- |
+| medium | If the host was the one not looking, nobody else could carry on | anyone can, after the same wait, tested |
+| medium | The vote in Deep named who hadn't tapped, which could show who kept the group at a level | only a count is sent, and the screen says silence means "Not yet", tested |
+| medium | Someone who went home without leaving held Deep back all night | the host can remove them between games, tested |
+| medium | Any change to the line-up reset how many turns Deep has | kept, tested |
+| low | Team lists kept people who had left, as "Someone" | removed unless they had their turn, tested |
+| low | Screen readers could hear a Crack It move that didn't happen | fixed, tested |
+| low | "Save image" failed silently in Safari 15 | square corners there, and a message if it fails. Not tried in Safari 15 |
+| low | Heads up with teams told the other team both to help and to keep quiet | one message |
+| low | Joining during a deeper question relabelled it "Level 1" | the label follows the question, tested |
+| low | Removing a game from the line-up lost the keyboard's place | moves to the "Tonight" heading |
+| low | "with A and B and C" | "A, B and C" |
+| low | Seven drafts about bodies, sad childhoods or near repeats | replaced, still waiting for approval |
+
+## Round 3
+
+A fresh reviewer on the round 2 fixes alone. **Critical: none. High: none. Medium: five. Low: seven.** All fixed.
+
+| Severity | Finding | Result |
+| --- | --- | --- |
+| medium | A guest could end the host's answer in Deep after a minute of talking | five minutes while talking, tested |
+| medium | A guest could skip the host at once if the host's phone dropped | not allowed, a new host takes over after 10 seconds, tested |
+| medium | With two players, a guest alone could use up the tries in Crack It | needs more than half the group, tested |
+| medium | One tap on Remove could end a two-player night | a second tap to confirm, and no button with two people |
+| medium | Remove could hit someone who had just come back | refused, tested |
+| low | "Back to level 1" was never explained if someone joined mid-question | shown with the next question, tested |
+| low | Deep lost turns if taken out of the line-up and put back | kept, tested |
+| low | Team lists on the results could hold someone who had left | fixed |
+| low | A team with nobody in it kept playing | everyone carries on together, tested |
+| low | Keyboard focus was lost after Remove | moves to the game's name |
+| low | "A and B and C" on the saved picture, and wrong timing in the vote's wording | fixed |
+
+The random nights now also check that guests never rush the host.

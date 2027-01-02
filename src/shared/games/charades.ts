@@ -106,7 +106,9 @@ function intent(s: RoomState, me: Player, i: Intent, ctx: Context): RoomError | 
       if (s.phase !== 'ready') return 'wrongPhase';
       const performer = performerOf(c);
       if (me.id !== performer) {
-        if (!host) return 'notYours';
+        // If it is the host everyone is waiting for, anyone can say so. A host whose phone drops is replaced soon enough.
+        if (!host && performer !== s.hostId) return 'notYours';
+        if (!host && !byId(s, performer)?.connected) return 'invalid';
         if (byId(s, performer)?.connected && ctx.now < s.startedAt + ctx.durations.slow) return 'invalid';
       }
       c.order.shift();
@@ -158,7 +160,8 @@ function view(s: RoomState, me: string): Partial<RoomView> {
   if (c.sides) {
     const scores = c.sides.map(sum);
     const turns = c.sides.map((ids) => c.done.filter((t) => ids.includes(t.player)).length);
-    out.teams = c.sides.map((players, i) => ({ players, score: scores[i]!, turns: turns[i]! }));
+    const known = new Set(s.players.map((p) => p.id));
+    out.teams = c.sides.map((players, i) => ({ players: players.filter((id) => known.has(id)), score: scores[i]!, turns: turns[i]! }));
     // Sides can have different numbers of turns, so what counts is words per turn.
     const rate = scores.map((n, i) => n * (turns[1 - i] || 1));
     if (s.phase === 'final') out.winner = rate[0] === rate[1] ? null : rate[0]! > rate[1]! ? 0 : 1;
@@ -198,6 +201,11 @@ export const charades: GameModule = {
     const performing = performerOf(c) === p.id && s.phase !== 'turnOver';
     if (performing && s.phase === 'acting') return endTurn(s, c, ctx);
     c.order = c.order.filter((id) => id !== p.id);
+    // Someone who never had a turn isn't on a side any more. Someone who did still counts for theirs.
+    if (c.sides && !c.done.some((t) => t.player === p.id)) c.sides = [c.sides[0].filter((id) => id !== p.id), c.sides[1].filter((id) => id !== p.id)];
+    // A side with nobody left can't play, so the rest carry on together.
+    const here = (id: string) => id !== p.id && byId(s, id)?.left === false;
+    if (c.sides && c.order.length && c.sides.some((side) => !side.some(here))) Object.assign(c, { sides: null, teams: false });
     if (performing) nextTurn(s, c, ctx);
   },
   played: (s, id) => s.charades?.done.some((t) => t.player === id) ?? false,

@@ -7,7 +7,7 @@ import { Avatar } from './art';
 import { DURATIONS } from '../../shared/state';
 import { useSeconds, useStill } from './hooks';
 import { FinalActions, GameArt } from './shell';
-import { find, isHost, nameOf, Timer, Title, type Screen } from './ui';
+import { find, isHost, list, nameOf, Timer, Title, type Screen } from './ui';
 
 const TEAM = ['Team Sun', 'Team Moon'];
 /** Chosen on this phone, for this phone. */
@@ -34,7 +34,7 @@ function MyTeam({ view }: { view: Screen['view'] }) {
   const mine = teamOf(view, view.you);
   if (mine === null) return null;
   const mates = view.charades!.teams![mine]!.players.filter((id) => id !== view.you).map((id) => plain(view, id));
-  return <p class="how">You’re on <strong>{TEAM[mine]}</strong>{mates.length ? ` with ${mates.join(' and ')}` : ''}.</p>;
+  return <p class="how">You’re on <strong>{TEAM[mine]}</strong>{mates.length ? ` with ${list(mates)}` : ''}.</p>;
 }
 
 export function Ready({ view, net }: Screen) {
@@ -60,7 +60,7 @@ export function Ready({ view, net }: Screen) {
       <Title>{mine ? 'You’re up' : `${nameOf(view, c.performer)}’s turn`}</Title>
       {mine
         ? <p class="how">{headsup ? 'Press start, then hold your phone to your forehead with the screen facing out. They give you clues.' : 'You’ll see a word. Act it out without talking, and keep your screen to yourself.'}</p>
-        : <p class="how">{headsup ? 'Look at their phone and give clues. Don’t say the word.' : team !== null && teamOf(view, view.you) !== team ? 'Not your team. Watch, and keep quiet if you can.' : 'Look up. Shout out what you think it is.'}</p>}
+        : <p class="how">{team !== null && teamOf(view, view.you) !== team ? 'Not your team. Watch, and keep quiet if you can.' : headsup ? 'Look at their phone and give clues. Don’t say the word.' : 'Look up. Shout out what you think it is.'}</p>}
       <MyTeam view={view} />
       <Standing view={view} />
       <footer class="actions">
@@ -68,7 +68,7 @@ export function Ready({ view, net }: Screen) {
         {mine && <p class="note" role="status">{note}</p>}
         {mine && <button type="button" class="button" onClick={() => { play('lock'); net.send({ type: 'charades.begin', step: view.step }); }}>Start my 45 seconds</button>}
         {mine && <button type="button" class="button quiet" onClick={skip}>Sit this one out</button>}
-        {!mine && (isHost(view) && (away || slow)
+        {!mine && ((isHost(view) ? away || slow : c.performer === view.hostId && !away && slow)
           ? <button type="button" class={`button${away ? '' : ' quiet'}`} onClick={skip}>Carry on without {plain(view, c.performer)}</button>
           : <p class="waiting">{away ? `${plain(view, c.performer)} is away` : `Waiting for ${plain(view, c.performer)} to start`}</p>)}
       </footer>

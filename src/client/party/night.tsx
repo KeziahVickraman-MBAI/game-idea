@@ -8,7 +8,7 @@ import { play } from '../lib/fx';
 import { Avatar } from './art';
 import { recapImage, saveImage } from '../lib/picture';
 import { Choice, GameArt, hereNow, Options } from './shell';
-import { find, isHost, LockedIn, nameOf, Title, type Screen } from './ui';
+import { find, isHost, list, LockedIn, nameOf, Title, type Screen } from './ui';
 
 const LENGTHS = NIGHT_LENGTHS.map((n) => ({ id: `${n}`, name: `${n} min` }));
 const MOST_GAMES = 8;
@@ -36,7 +36,7 @@ function SlotRow({ view, net, index }: Screen & { index: number }) {
         </span>
       )}
       {isHost(view) && games.length > 1 && (
-        <button type="button" class="slot-out" aria-label={`Take out game ${index + 1}, ${GAMES[game].name}`} onClick={() => { play('tap'); net.send({ type: 'lineup', slots: games.filter((_, i) => i !== index) }); }}>×</button>
+        <button type="button" class="slot-out" aria-label={`Take out game ${index + 1}, ${GAMES[game].name}`} onClick={() => { play('tap'); net.send({ type: 'lineup', slots: games.filter((_, i) => i !== index) }); document.getElementById('tonight')?.focus(); }}>×</button>
       )}
     </li>
   );
@@ -68,7 +68,7 @@ export function NightSetup({ view, net }: Screen) {
       ) : !ready && <p class="waiting">{nameOf(view, view.hostId ?? '')} is setting up the night</p>}
       {ready && (
         <div class="lineup">
-          <div class="lineup-head"><h2>Tonight</h2><p>About {night.about} minutes</p></div>
+          <div class="lineup-head"><h2 id="tonight" tabIndex={-1}>Tonight</h2><p>About {night.about} minutes</p></div>
           <ol>{games.map((_, i) => <SlotRow key={i} view={view} net={net} index={i} />)}</ol>
           {host && games.length < MOST_GAMES && (
             <button type="button" class="button quiet" onClick={add}>Add a game</button>
@@ -121,15 +121,29 @@ export function Bridge({ view, net }: Screen) {
   const here = hereNow(view);
   const last = night.at === night.lineup.length - 1;
   const left = night.lineup.length - night.at - 1;
+  // With two people, removing one is "Call it a night", and there's a button for that.
+  const seated = view.players.filter((p) => !p.left);
+  const away = seated.length > 2 ? seated.filter((p) => !p.connected) : [];
+  const [sure, setSure] = useState<string | null>(null);
+  const remove = (id: string) => {
+    if (sure !== id) return setSure(id);
+    net.send({ type: 'kick', playerId: id, away: true });
+    document.getElementById('next-game')?.focus();
+  };
   useEffect(() => { play('pop'); }, []);
   return (
     <main class="bridge">
       <div class="bridge-stage">
         <p class="round-label">{night.at === 0 ? 'First up' : last ? 'Last one' : 'Next up'}</p>
         <GameArt game={view.game} size={150} />
-        <Title>{info.name}</Title>
+        <Title id="next-game">{info.name}</Title>
         <p class="lede">{info.how}</p>
       </div>
+      {host && away.length > 0 && (
+        <ul class="gone" aria-label="Away">
+          {away.map((p) => <li key={p.id}><Avatar seat={p.seat} size={34} off /><span>{p.name} is away. Gone home?</span><button type="button" class="small-button" aria-label={`${sure === p.id ? 'Yes, remove' : 'Remove'} ${p.name}`} onClick={() => remove(p.id)}>{sure === p.id ? 'Yes, remove' : 'Remove'}</button></li>)}
+        </ul>
+      )}
       {host && view.game === 'charades' && <div class="picked"><Options view={view} net={net} game={view.game} /></div>}
       <footer class="actions">
         {host ? (
@@ -192,8 +206,6 @@ export function BonusReveal({ view, net }: Screen) {
   );
 }
 
-const list = (names: readonly string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
-
 export function recapText(view: RoomView, url: string): string {
   const { items, games } = view.recap!;
   return [
@@ -211,7 +223,10 @@ export function Recap({ view, net }: Screen) {
   const people = view.players.filter((p) => !p.left);
   useEffect(() => { play('win'); burst(stage.current, 26); }, []);
   const copy = async () => setNote((await copyText(recapText(view, location.origin))) ? 'Recap copied' : 'Could not copy on this browser');
-  const save = async () => setNote({ shared: '', saved: 'Image saved', failed: 'Could not save an image on this browser' }[await saveImage(await recapImage(view))]);
+  const save = async () => {
+    const how = await recapImage(view).then(saveImage).catch(() => 'failed' as const);
+    setNote({ shared: '', saved: 'Image saved', failed: 'Could not save an image on this browser' }[how]);
+  };
   return (
     <main class="final recap">
       <div class="winners" ref={stage}>{people.map((p) => <Avatar key={p.id} seat={p.seat} size={people.length > 4 ? 52 : 72} />)}</div>

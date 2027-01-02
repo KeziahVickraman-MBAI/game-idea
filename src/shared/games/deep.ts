@@ -26,7 +26,7 @@ export interface DeepState {
   level: Level;
   /** Turns left this round. The first is in the spotlight. */
   order: string[];
-  question: { id: string; text: string } | null;
+  question: { id: string; text: string; level?: 1 | 2 | 3 } | null;
   /** Which question this turn is on. Only the spotlight is told, as it would give a swap away. */
   card: number;
   guesses: Record<string, string>;
@@ -66,7 +66,7 @@ function pickQuestion(s: RoomState, d: DeepState, ctx: Context): void {
   const now = d.question ? [d.question.id] : [];
   const level = ctx.bank.deep.filter((q: Question) => q.level === d.level);
   const q = draw(s, level, now, ctx.rng) ?? level[0]!;
-  d.question = { id: q.id, text: q.text };
+  d.question = { id: q.id, text: q.text, level: q.level };
   d.card++;
 }
 
@@ -92,9 +92,10 @@ function start(s: RoomState, ctx: Context): void {
 
 /** However a turn ended, this is all that happens. */
 function endTurn(s: RoomState, d: DeepState, ctx: Context): void {
+  // If someone new came during a deeper question, the next one is where that needs saying.
+  if ((d.question?.level ?? 1) === 1) delete d.fresh;
   d.guesses = {};
   d.question = null;
-  delete d.fresh;
   d.order.shift();
   if (d.order.length) return ask(s, d, ctx);
   if (d.round >= d.rounds) return enter(s, 'final', null, ctx);
@@ -151,7 +152,12 @@ function intent(s: RoomState, me: Player, i: Intent, ctx: Context): RoomError | 
       d.votes![me.id] = i.yes;
       return;
     case 'deep.skip':
-      if (s.hostId !== me.id) return 'notHost';
+      if (s.hostId !== me.id) {
+        // If it is the host everyone is waiting for, anyone can say so. A host whose phone drops is replaced soon enough.
+        if (spotlight(d) !== s.hostId) return 'notHost';
+        if (!byId(s, s.hostId)?.connected) return 'invalid';
+        if (TALKING.includes(s.phase) && ctx.now < s.startedAt + ctx.durations.slowTalk) return 'invalid';
+      }
       if (s.phase === 'deepVote' || s.phase === 'deepLevel') return 'wrongPhase';
       if (byId(s, spotlight(d))?.connected && ctx.now < s.startedAt + ctx.durations.slowDeep) return 'invalid';
       endTurn(s, d, ctx);
@@ -190,12 +196,14 @@ function view(s: RoomState, me: string): Partial<RoomView> {
   const between = s.phase === 'deepVote' || s.phase === 'deepLevel';
   const mine = !between && spotlight(d) === me;
   const seats = s.players.map((p) => p.id);
+  // Someone who joins during a deeper question doesn't change it. The next one is light again.
+  const open = d.question && s.phase !== 'deepAsk' && !between ? d.question.level ?? d.level : d.level;
   const out: DeepView = {
-    round: d.round, rounds: d.rounds, level: d.level,
+    round: d.round, rounds: d.rounds, level: open,
     spotlight: between ? '' : spotlight(d),
     next: d.order[1] ?? null,
     guessing: s.phase === 'deepTalk' && Object.keys(d.guesses).length > 0,
-    ...(d.fresh ? { fresh: true } : {}),
+    ...(d.fresh && open === 1 ? { fresh: true } : {}),
   };
   if (d.question && (mine || s.phase !== 'deepAsk')) out.question = d.question.text;
   if (mine && s.phase === 'deepAsk') out.card = d.card;
@@ -206,7 +214,8 @@ function view(s: RoomState, me: string): Partial<RoomView> {
   }
   if (s.phase === 'deepShow') out.guesses = seats.filter((id) => d.guesses[id] !== undefined).map((by) => ({ by, text: d.guesses[by]! }));
   if (s.phase === 'deepVote') {
-    out.voted = seats.filter((id) => d.votes![id] !== undefined);
+    // A number, never names. If one person never taps, "who" would say who kept the group where it is.
+    out.voted = Object.keys(d.votes!).length;
     if (d.votes![me] !== undefined) out.yourVote = d.votes![me];
   }
   if (d.moved !== undefined) out.moved = d.moved;

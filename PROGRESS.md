@@ -20,7 +20,7 @@ Universe (UNIVERSE.md), on the `universe` branch:
 | U3 Crack It | done: 21,000 generated puzzles proven fair |
 | U4 Deep | done |
 | U5 The night | done: line-up, bridges, bonus questions, recap, home page |
-| U6 Audit, content for review | in progress |
+| U6 Audit, content for review | done. The drafts wait for your approval |
 
 ## Log
 - M1: wrote tests first, then `matching.ts` and `scoring.ts`.

@@ -210,7 +210,8 @@ describe('deep levels', () => {
     s.vote('p0', false);
     expect(s.seen('p0').yourVote).toBe(false);
     expect(s.seen('p1').yourVote).toBeUndefined();
-    expect(s.seen('p1').voted).toEqual(['p0']);
+    // A number, so that if one person never taps, nobody is named for it.
+    expect(s.seen('p1').voted).toBe(1);
     s.vote('p0', true);
     s.vote('p1', true);
     expect(s.seen().moved).toBe(true);
@@ -239,6 +240,53 @@ describe('deep levels', () => {
 });
 
 describe('deep when people come and go', () => {
+  it('lets anyone move on when the speaker is the host and is not looking', () => {
+    const s = new Deep(3);
+    while (s.speaker !== 'p0') s.turn();
+    const skip = () => s.do('p1', { type: 'deep.skip', step: s.step });
+    expect(skip(), 'not straight away').toBe('invalid');
+    s.wait(3_600_000);
+    expect(skip()).toBeUndefined();
+    expect(s.phase === 'deepAsk' ? s.speaker : '').not.toBe('p0');
+  });
+  it('does not cut the host off while they are talking, or the moment their phone drops', () => {
+    const s = new Deep(3);
+    while (s.speaker !== 'p0') s.turn();
+    s.choose('answer');
+    s.guessAll();
+    expect(s.phase).toBe('deepTalk');
+    const skip = () => s.do('p1', { type: 'deep.skip', step: s.step });
+    s.wait(120_000);
+    expect(skip()).toBe('invalid');
+    s.drop('p0');
+    expect(skip()).toBe('invalid');
+    s.connect('p0');
+    s.wait(181_000);
+    expect(skip()).toBeUndefined();
+  });
+  it('leaves only the host to move on from anyone else', () => {
+    const s = new Deep(3);
+    while (s.speaker !== 'p1') s.turn();
+    s.wait(3_600_000);
+    expect(s.do('p2', { type: 'deep.skip', step: s.step })).toBe('notHost');
+  });
+  it('keeps the right level on a question already being answered when someone joins', () => {
+    const s = new Deep(2);
+    s.lap();
+    s.vote('p0', true); s.vote('p1', true);
+    s.wait(4000);
+    s.choose('answer');
+    expect(s.seen()).toMatchObject({ level: 2 });
+    expect(s.seen().question).toContain('L2');
+    s.join('p2');
+    expect(s.seen().level).toBe(2);
+    expect(s.seen().fresh).toBeUndefined();
+    if (s.phase === 'deepGuess') s.do(s.speaker, { type: 'deep.talk', step: s.step });
+    s.done();
+    expect(s.seen().level).toBe(1);
+    expect(s.seen().fresh, 'said once it matters').toBe(true);
+    expect(s.seen(s.speaker).question).toContain('L1');
+  });
   it('does not deal someone who just left into the next round', () => {
     for (const who of ['spotlight', 'waiting']) {
       const s = new Deep(3, 'new', 2);

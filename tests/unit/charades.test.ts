@@ -221,6 +221,45 @@ describe('charades when people come and go', () => {
     expect(s.do(host, { type: 'charades.skip', step: s.step })).toBeUndefined();
     expect(s.view(host).charades!.performer).not.toBe(second);
   });
+  it('lets anyone move on when the performer is the host and is not looking', () => {
+    const s = new Act(3);
+    while (s.c.performer !== 'p0') { s.playTurn(); s.next(); }
+    expect(s.do('p1', { type: 'charades.skip', step: s.step }), 'not straight away').toBe('invalid');
+    s.wait(16_000);
+    expect(s.do('p1', { type: 'charades.skip', step: s.step })).toBeUndefined();
+    expect(s.phase === 'ready' ? s.c.performer : '').not.toBe('p0');
+  });
+  it('does not let a guest skip the host the moment their phone drops', () => {
+    const s = new Act(3);
+    while (s.c.performer !== 'p0') { s.playTurn(); s.next(); }
+    s.wait(16_000);
+    s.drop('p0');
+    expect(s.do('p1', { type: 'charades.skip', step: s.step })).toBe('invalid');
+    s.wait(11_000);
+    expect(s.state.hostId).not.toBe('p0');
+    expect(s.do(s.state.hostId!, { type: 'charades.skip', step: s.step })).toBeUndefined();
+  });
+  it('goes on as one group when a whole side has left', () => {
+    const s = new Act(4, { teams: true });
+    const mine = s.c.teams!.find((t) => t.players.includes('p0'))!.players;
+    for (const id of ['p1', 'p2', 'p3'].filter((x) => !mine.includes(x))) s.do(id, { type: 'leave' });
+    expect(s.c.teams).toBeUndefined();
+    expect(s.c.total).toBe(2);
+    s.playTurn();
+  });
+  it('takes someone who leaves off their side, unless they have had their turn', () => {
+    const s = new Act(6, { teams: true });
+    const first = s.playTurn(3);
+    s.next();
+    const waiting = s.c.performer === 'p3' ? 'p2' : ['p3', 'p2', 'p1'].find((id) => id !== first && id !== s.c.performer)!;
+    s.do(waiting, { type: 'leave' });
+    const host = () => s.view(s.state.hostId!).charades!;
+    expect(host().teams!.flatMap((t) => t.players)).not.toContain(waiting);
+    const points = host().teams!.map((t) => t.score);
+    s.do(first, { type: 'leave' });
+    expect(host().teams!.flatMap((t) => t.players)).toContain(first);
+    expect(host().teams!.map((t) => t.score)).toEqual(points);
+  });
   it('ends when only one person is left', () => {
     const s = new Act(2);
     s.do('p1', { type: 'leave' });
