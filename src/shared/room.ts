@@ -1,3 +1,4 @@
+import { BOT_NAMES, botAnswer } from './bots';
 import { cleanName, cleanText, uniqueName } from './clean';
 import type { Mode, Prompt, PromptBank } from './prompts';
 import type { Intent, RoomError } from './protocol';
@@ -48,6 +49,8 @@ export interface Player {
   connectedSince: number;
   disconnectedAt: number;
   left: boolean;
+  /** Plays against someone on their own. Never host, never counted as a person. */
+  bot?: true;
 }
 
 export interface Round {
@@ -112,7 +115,8 @@ export function createRoom(code: string, now: number): RoomState {
 export const needed = (s: RoomState): number => s.needs ?? MIN_PLAYERS;
 const isSmall = (s: RoomState): boolean => needed(s) < MIN_PLAYERS;
 const inGame = (s: RoomState): boolean => s.phase !== 'lobby' && s.phase !== 'final';
-const online = (s: RoomState): Player[] => s.players.filter((p) => p.connected && !p.left);
+/** The people here. Bots never count. */
+const online = (s: RoomState): Player[] => s.players.filter((p) => p.connected && !p.left && !p.bot);
 const byId = (s: RoomState, id: string): Player | undefined => s.players.find((p) => p.id === id);
 const current = (s: RoomState): Round | undefined => s.rounds.at(-1);
 
@@ -160,6 +164,9 @@ function join(s: RoomState, e: RoomEvent & { type: 'join' }, ctx: Context, metri
   const name = cleanName(e.name);
   if (!name) return 'badName';
   const seated = () => s.players.filter((p) => !p.left);
+  // Bots make way for people.
+  const bot = seated().find((p) => p.bot);
+  if (seated().length >= MAX_PLAYERS && bot) remove(s, bot);
   if (seated().length >= MAX_PLAYERS) {
     const gone = seated().filter((p) => !p.connected).sort((a, b) => a.disconnectedAt - b.disconnectedAt)[0];
     if (inGame(s) || !gone) return 'full';
@@ -212,7 +219,8 @@ function intent(s: RoomState, id: string, i: Intent, ctx: Context, metrics: stri
         metrics.push('groups_replayed');
       }
       s.completedAt = null;
-      s.players = s.players.filter((p) => !p.left);
+      s.players = s.players.filter((p) => !p.left && !p.bot);
+      if (s.needs === 1) addBots(s, ctx);
       s.rounds = [];
       beginRound(s, ctx);
       return;
@@ -281,6 +289,19 @@ function intent(s: RoomState, id: string, i: Intent, ctx: Context, metrics: stri
       s.paused = null;
       enter(s, 'final', null, ctx);
       return;
+  }
+}
+
+function addBots(s: RoomState, ctx: Context) {
+  for (const [i, name] of BOT_NAMES.entries()) {
+    const taken = new Set(s.players.map((p) => p.seat));
+    const seat = Array.from({ length: MAX_PLAYERS }, (_, n) => n).find((n) => !taken.has(n));
+    if (seat === undefined) return;
+    s.players.push({
+      // No token, and people's ids are hex, so nobody can sit in a bot's seat.
+      id: `bot${i}`, token: '', name: uniqueName(name, s.players.map((p) => p.name)), seat,
+      connected: true, connectedSince: ctx.now, disconnectedAt: 0, left: false, bot: true,
+    });
   }
 }
 
@@ -355,6 +376,7 @@ function advance(s: RoomState, ctx: Context, metrics: string[]) {
   const r = current(s)!;
   switch (s.phase) {
     case 'modeCard':
+      for (const p of s.players) if (p.bot && r.participants.includes(p.id)) r.answers[p.id] = botAnswer(r.prompt, ctx.rng);
       enter(s, 'answering', r.mode === 'bluff' ? d.bluffAnswer : d.answer, ctx);
       break;
     case 'answering':
@@ -399,8 +421,11 @@ function score(r: Round): RoundSummary {
 /** Deals in everyone here, plus anyone who dropped moments ago: a refresh should not cost a round. */
 function beginRound(s: RoomState, ctx: Context) {
   const index = s.rounds.length;
-  const participants = shuffle(s.players.filter((p) => !p.left && (p.connected || ctx.now - p.disconnectedAt < ctx.durations.blink)).map((p) => p.id), ctx.rng);
-  const mode = (isSmall(s) && participants.length < MIN_BLUFF ? SMALL_MODES : ROUND_MODES)[index]!;
+  const dealt = s.players.filter((p) => !p.left && (p.connected || ctx.now - p.disconnectedAt < ctx.durations.blink));
+  const people = dealt.filter((p) => !p.bot);
+  const mode = (isSmall(s) && people.length < MIN_BLUFF ? SMALL_MODES : ROUND_MODES)[index]!;
+  // Bluff is about the people in the room, so bots sit it out.
+  const participants = shuffle((mode === 'bluff' ? people : dealt).map((p) => p.id), ctx.rng);
   const prompt = choosePrompt(s, mode, participants.length, ctx);
   s.usedPrompts.push(prompt.id);
   s.rounds.push({

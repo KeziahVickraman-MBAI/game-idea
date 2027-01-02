@@ -10,7 +10,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:8787. To look around alone, open a room and press **Start anyway**. Bluff is left out until three are playing. To try the full game alone you need three separate players, and two tabs of one browser count as one. Open the room link in a normal window, a private window and a second browser, such as Safari beside Chrome.
+Open http://localhost:8787. To look around alone, open a room and press **Play with bots**. Three bots join in, and Bluff is left out until three people are playing. To try the full game alone you need three separate players, and two tabs of one browser count as one. Open the room link in a normal window, a private window and a second browser, such as Safari beside Chrome.
 
 ## Play on your phone over wifi
 
@@ -24,7 +24,7 @@ If phones still can't connect, the wifi may keep devices apart, which guest and 
 
 ## What works
 
-- **Party mode:** rooms with code, link and QR, 3 to 8 players (or fewer with Start anyway), all 7 rounds, reveals with sound and vibration, awards, copy result, play again.
+- **Party mode:** rooms with code, link and QR, 3 to 8 players (two with Start anyway, or one against three bots), all 7 rounds, reveals with sound and vibration, awards, copy result, play again.
 - **When things go wrong:** refresh, lost signal, host leaving, late joiners, pausing under 3 players, full and missing rooms.
 - **Daily:** 5 prompts, one go per browser, rollover at 00:00 UTC, honest "one of the first 12" under 30 answers, final results, a profile after 10 days.
 - **Pages:** home, how to play, archive, about, contact, privacy, terms, sitemap, robots. They read without JavaScript.

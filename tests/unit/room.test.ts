@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { botAnswer } from '../../src/shared/bots';
+import { BANK } from '../../src/shared/prompts';
 import { revealLength } from '../../src/shared/reveal';
 import { DURATIONS, expired, nextWake, ROUND_MODES } from '../../src/shared/room';
 import { Sim } from './sim';
@@ -67,7 +69,7 @@ describe('starting anyway with fewer than 3', () => {
     }
     expect(s.state.rounds.map((r) => r.mode)).toEqual(['match', 'hide', 'match', 'hide', 'match', 'hide', 'match']);
     expect(s.phase).toBe('final');
-    expect(s.view('p0').final!.ranking).toHaveLength(n);
+    expect(s.view('p0').final!.ranking).toHaveLength(n === 1 ? 4 : n);
     s.do('p0', { type: 'start', anyway: true });
     expect(s.metrics).toEqual(['small_games_started', 'small_games_started']);
   });
@@ -97,6 +99,84 @@ describe('starting anyway with fewer than 3', () => {
     expect(s.metrics).toEqual(['games_started']);
     s.drop('p2');
     expect(s.state.paused).not.toBeNull();
+  });
+});
+
+describe('bots', () => {
+  const solo = (seed = 7) => {
+    const s = new Sim(1, seed);
+    s.do('p0', { type: 'start', anyway: true });
+    return s;
+  };
+  const bots = (s: Sim) => s.state.players.filter((p) => p.bot && !p.left);
+  it('join someone playing alone, and nobody else', () => {
+    expect(bots(solo()).map((p) => p.name)).toEqual(['Bot Ada', 'Bot Max', 'Bot Zoe']);
+    for (const n of [2, 3]) {
+      const s = new Sim(n);
+      s.do('p0', { type: 'start', anyway: true });
+      expect(bots(s)).toEqual([]);
+    }
+  });
+  it('only give answers the prompt knows, and wait for the person', () => {
+    const s = solo();
+    for (let r = 0; r < 7; r++) {
+      s.toAnswering();
+      const { prompt, answers } = s.round;
+      const known = prompt.accepted ?? Object.values(prompt.aliases!);
+      for (const b of bots(s)) expect(known).toContain(answers[b.id]);
+      expect(s.phase).toBe('answering');
+      expect(JSON.stringify(s.view('p0').round)).not.toContain('"result"');
+      s.answer('p0', 'zzz');
+      expect(s.phase).toBe('reveal');
+      s.next();
+      s.wait(5000);
+    }
+    expect(s.phase).toBe('final');
+  });
+  it('can be matched, so a lone player scores', () => {
+    let points = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = solo(seed);
+      s.toAnswering();
+      s.answer('p0', s.round.answers.bot0!);
+      points += s.round.result!.points.p0!;
+    }
+    expect(points).toBeGreaterThanOrEqual(20 * 33);
+  });
+  it('have an answer for every Match and Hide prompt', () => {
+    for (const p of [...BANK.match, ...BANK.hide]) for (const x of [0, 0.5, 0.999]) expect(botAnswer(p, () => x), p.id).not.toBe('');
+  });
+  it('never host, and never keep a game going alone', () => {
+    const s = solo();
+    s.drop('p0');
+    expect(s.state.paused).not.toBeNull();
+    s.wait(60_000);
+    expect(s.state.hostId).toBe('p0');
+    s.connect('p0');
+    expect(s.state.paused).toBeNull();
+    s.do('p0', { type: 'leave' });
+    expect(s.state.hostId).toBeNull();
+  });
+  it('make way for people when the room fills up', () => {
+    const s = solo();
+    for (let i = 1; i < 8; i++) expect(s.join(`p${i}`)).toBeUndefined();
+    expect(bots(s)).toEqual([]);
+    expect(s.join('p8')).toBe('full');
+  });
+  it('sit out Bluff once three people are playing, and are gone from the next game', () => {
+    const s = solo();
+    s.join('p1');
+    s.join('p2');
+    s.toRound(3);
+    expect(s.round.mode).toBe('bluff');
+    expect([...s.round.participants].sort()).toEqual(['p0', 'p1', 'p2']);
+    s.toRound(6);
+    s.playToReveal();
+    s.next();
+    s.wait(5000);
+    expect(s.start()).toBeUndefined();
+    expect(bots(s)).toEqual([]);
+    expect(s.metrics.filter((m) => m === 'games_started')).toHaveLength(1);
   });
 });
 

@@ -12,6 +12,8 @@ import { guestHistory, type Connection } from './socket';
 import { find, isHost, nameOf, Title, type Screen } from './ui';
 
 const MIN = 3;
+const short = (here: number): string =>
+  (here === 1 ? 'On your own? Three bots can play. Two more people gets you the full game.' : `${MIN - here} more for the full game. Bluff needs three.`);
 
 export function Join({ net, code }: { net: Connection; code: string }) {
   const [name, setName] = useState(store.get('name') ?? '');
@@ -105,9 +107,9 @@ export function Lobby({ view, net }: Screen) {
       <footer class="actions">
         {host ? (
           <>
-            {here < MIN && <p class="waiting">{MIN - here} more for the full game. Bluff needs three.</p>}
+            {here < MIN && <p class="waiting">{short(here)}</p>}
             {here < MIN
-              ? <button type="button" class="button second" onClick={() => net.send({ type: 'start', anyway: true })}>Start anyway</button>
+              ? <button type="button" class="button second" onClick={() => net.send({ type: 'start', anyway: true })}>{here === 1 ? 'Play with bots' : 'Start anyway'}</button>
               : <button type="button" class="button" onClick={() => net.send({ type: 'start' })}>Start the game</button>}
           </>
         ) : <p class="waiting">{here < MIN ? `${MIN - here} more to start` : `Waiting for ${nameOf(view, view.hostId ?? '')} to start`}</p>}
@@ -153,8 +155,9 @@ const plainName = (v: RoomView, id: string) => find(v, id)?.name ?? 'Someone';
 
 export function resultText(view: RoomView, url: string): string {
   const { ranking, awards } = view.final!;
+  const bots = ranking.filter((e) => find(view, e.id)?.bot).length;
   return [
-    `${BRAND}, ${ranking.length} players`,
+    `${BRAND}, ${bots ? `${ranking.length - bots} against ${bots} bots` : `${ranking.length} players`}`,
     ...ranking.map((e) => `${e.rank}. ${plainName(view, e.id)} ${e.score}`),
     ...awards.map((a) => `${AWARDS[a.kind].title}: ${a.players.map((id) => plainName(view, id)).join(' and ')}`),
     url,
@@ -167,7 +170,7 @@ export function Final({ view, net }: Screen) {
   const podium = useRef<HTMLDivElement>(null);
   useEffect(() => { play('win'); burst(podium.current, 26); }, []);
   const winners = ranking.filter((e) => e.rank === 1);
-  const here = view.players.filter((p) => p.connected && !p.left).length;
+  const here = view.players.filter((p) => p.connected && !p.left && !p.bot).length;
   const names = winners.map((w) => (w.id === view.you ? 'you' : plainName(view, w.id)));
   const title = !winners.length ? 'Ended early' : winners[0]!.score === 0 ? 'Nobody scored'
     : winners.length === 1 ? (winners[0]!.id === view.you ? 'You win!' : `${names[0]} wins!`)
@@ -206,7 +209,7 @@ export function Final({ view, net }: Screen) {
         {isHost(view) ? (
           <>
             <button type="button" class="button" onClick={() => net.send(here < MIN ? { type: 'start', anyway: true } : { type: 'start' })}>Play again</button>
-            {here < MIN && <p class="waiting">{MIN - here} more for the full game. Bluff needs three.</p>}
+            {here < MIN && <p class="waiting">{short(here)}</p>}
           </>
         ) : <p class="waiting">{nameOf(view, view.hostId ?? '')} can start another game</p>}
       </footer>
@@ -217,7 +220,7 @@ export function Final({ view, net }: Screen) {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function Paused({ view, net }: Screen) {
-  const here = view.players.filter((p) => p.connected && !p.left).length;
+  const here = view.players.filter((p) => p.connected && !p.left && !p.bot).length;
   const overlay = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
   // Everything behind is out of reach until the game resumes.

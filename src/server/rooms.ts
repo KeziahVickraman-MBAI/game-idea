@@ -390,7 +390,7 @@ class LiveRoom {
   private needJoin(ws: WebSocket): void {
     const s = this.rec?.state;
     if (!s) return ws.close(CLOSE.gone, 'gone');
-    const seated = s.players.filter((p) => !p.left);
+    const seated = s.players.filter((p) => !p.left && !p.bot);
     const playing = s.phase !== 'lobby' && s.phase !== 'final';
     const full = seated.length >= MAX_PLAYERS && (playing || seated.every((p) => p.connected));
     this.send(ws, { type: 'needJoin', full, playing, players: seated.filter((p) => p.connected).length });

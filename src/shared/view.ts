@@ -8,6 +8,7 @@ export interface PlayerView {
   seat: number;
   connected: boolean;
   left: boolean;
+  bot?: true;
   score: number;
 }
 
@@ -60,7 +61,7 @@ export function viewFor(s: RoomState, playerId: string, now: number): RoomView {
     you: playerId,
     hostId: s.hostId,
     players: s.players.map((p) => ({
-      id: p.id, name: p.name, seat: p.seat, connected: p.connected, left: p.left, score: score(p.id),
+      id: p.id, name: p.name, seat: p.seat, connected: p.connected, left: p.left, score: score(p.id), ...(p.bot ? { bot: true as const } : {}),
     })),
   };
 
