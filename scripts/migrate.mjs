@@ -26,8 +26,15 @@ export async function migrate(url, authToken) {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const url = process.argv[2] ?? process.env.TURSO_DATABASE_URL;
-  if (!url || (process.env.VERCEL && !process.env.REDIS_URL)) {
-    console.error('\nThis project has no database yet. In Vercel, open Storage, add Turso and Upstash for Redis, connect both to this project, then redeploy.\n');
+  const missing = [
+    ...(url ? [] : ['TURSO_DATABASE_URL (from Turso)']),
+    ...(process.env.VERCEL && !process.env.REDIS_URL ? ['REDIS_URL (from Upstash for Redis)'] : []),
+  ];
+  if (missing.length) {
+    const where = process.env.VERCEL_ENV ?? 'this';
+    console.error(`\nThe code built fine, but the ${where} environment is missing: ${missing.join(' and ')}.`);
+    console.error('In your Vercel project, open Storage, add what is missing and connect it to this project for');
+    console.error('Production and Preview, with no custom prefix. Then redeploy.\n');
     process.exit(1);
   }
   const done = await migrate(url, process.env.TURSO_AUTH_TOKEN);
