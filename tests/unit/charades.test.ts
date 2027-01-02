@@ -234,4 +234,15 @@ describe('charades when people come and go', () => {
     expect(s.phase).toBe('final');
     expect(JSON.stringify(s.view('p1'))).not.toContain('"word"');
   });
+  it('keeps words already guessed when the host stops mid-turn, but not an empty turn', () => {
+    const some = new Act(3);
+    some.begin();
+    some.mark(true);
+    some.do('p0', { type: 'stop' });
+    expect(some.c.turns).toHaveLength(1);
+    const none = new Act(3);
+    none.begin();
+    none.do('p0', { type: 'stop' });
+    expect(none.c.turns).toHaveLength(0);
+  });
 });

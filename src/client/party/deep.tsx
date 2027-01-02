@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { cleanText } from '../../shared/clean';
 import { Avatar } from './art';
+import { MyNotes } from './night';
 import { FinalActions, GameArt } from './shell';
 import { find, isHost, LockedIn, nameOf, Title, type Screen } from './ui';
 
@@ -86,24 +87,42 @@ export function DeepGuess({ view, net }: Screen) {
   );
 }
 
-function Finish({ view, net }: Screen) {
-  return <button type="button" class="button" onClick={() => net.send({ type: 'deep.done', step: view.step })}>I’m done</button>;
+function Finish({ view, net, keep }: Screen & { keep: string }) {
+  return <button type="button" class="button" onClick={() => net.send({ type: 'deep.done', step: view.step, ...(keep.trim() ? { keep } : {}) })}>I’m done</button>;
+}
+
+/** Off unless they ask for it, and only on their own phone. Nobody else is told. */
+function KeepBox({ value, onInput }: { value: string; onInput: (text: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (open) box.current?.focus(); }, [open]);
+  if (!open) return <button type="button" class="link plain" onClick={() => setOpen(true)}>Use this later</button>;
+  return (
+    <form class="keep" onSubmit={(e) => { e.preventDefault(); box.current?.blur(); }}>
+      <label for="keep">A few words to bring back later</label>
+      <input id="keep" ref={box} value={value} maxLength={60} autocomplete="off" enterkeyhint="done" aria-describedby="keep-how" onInput={(e) => onInput(e.currentTarget.value)} />
+      <p class="keep-how" id="keep-how">Everyone will see these words in a bonus question, and guess who said them. You can take them back any time before that.</p>
+      <button type="button" class="link plain" onClick={() => { onInput(''); setOpen(false); }}>Don’t keep anything</button>
+    </form>
+  );
 }
 
 export function Talk({ view, net }: Screen) {
   const d = view.deep!;
   const mine = d.spotlight === view.you;
+  const [keep, setKeep] = useState('');
   const name = plain(view, d.spotlight);
   return (
     <Frame
       view={view} net={net} actions={mine
-        ? (d.guessing ? <button type="button" class="button" onClick={() => net.send({ type: 'deep.show', step: view.step })}>Show what they guessed</button> : <Finish view={view} net={net} />)
+        ? (d.guessing ? <button type="button" class="button" onClick={() => net.send({ type: 'deep.show', step: view.step })}>Show what they guessed</button> : <Finish view={view} net={net} keep={keep} />)
         : <p class="waiting">{d.guessing ? `${name} will show the guesses after` : `${name} taps when they’re done`}</p>}
     >
       <div class="deep-stage">
         <Title className="question">{d.question}</Title>
         <p class="speaking"><Avatar seat={find(view, d.spotlight)?.seat ?? 0} size={56} off={!find(view, d.spotlight)?.connected} />{mine ? 'Say it out loud. Take your time.' : `Listen to ${name}.`}</p>
       </div>
+      {mine && d.canKeep && !d.guessing && <KeepBox value={keep} onInput={setKeep} />}
     </Frame>
   );
 }
@@ -111,8 +130,9 @@ export function Talk({ view, net }: Screen) {
 export function ShowGuesses({ view, net }: Screen) {
   const d = view.deep!;
   const mine = d.spotlight === view.you;
+  const [keep, setKeep] = useState('');
   return (
-    <Frame view={view} net={net} actions={mine ? <Finish view={view} net={net} /> : <p class="waiting">{plain(view, d.spotlight)} taps when they’re done</p>}>
+    <Frame view={view} net={net} actions={mine ? <Finish view={view} net={net} keep={keep} /> : <p class="waiting">{plain(view, d.spotlight)} taps when they’re done</p>}>
       <Title>{mine ? 'They guessed you’d say' : `What we thought ${plain(view, d.spotlight)} would say`}</Title>
       <p class="how">{d.question}</p>
       <ul class="guess-list">
@@ -120,6 +140,7 @@ export function ShowGuesses({ view, net }: Screen) {
           <li key={g.by}><Avatar seat={find(view, g.by)?.seat ?? 0} size={38} /><span><b>{nameOf(view, g.by)}</b>{g.text}</span></li>
         ))}
       </ul>
+      {mine && d.canKeep && <KeepBox value={keep} onInput={setKeep} />}
     </Frame>
   );
 }
@@ -154,7 +175,8 @@ export function DeepFinal({ view, net }: Screen) {
     <main class="final deep">
       <div class="winners"><GameArt game="deep" size={130} /></div>
       <Title>That’s all the questions</Title>
-      <p class="how">Nothing you said was kept, and the guesses are gone. Carry on talking if you like.</p>
+      <p class="how">{view.night ? 'The guesses are gone.' : 'Nothing you said was kept, and the guesses are gone.'} Carry on talking if you like.</p>
+      <MyNotes view={view} net={net} />
       <FinalActions view={view} net={net} result={null} />
     </main>
   );

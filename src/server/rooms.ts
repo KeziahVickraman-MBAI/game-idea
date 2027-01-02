@@ -3,7 +3,7 @@ import { inGame, isBusy } from '../shared/games/index';
 import { CONTENT } from '../shared/prompts';
 import { CLOSE, parseMessage, PING, PONG, type RoomError, type ServerMessage } from '../shared/protocol';
 import { gameOf } from '../shared/state';
-import { createRoom, endOfLife, expired, MAX_PLAYERS, nextWake, reduce, type Durations, type RoomEvent } from '../shared/room';
+import { createRoom, endOfLife, expired, MAX_PLAYERS, nextWake, reduce, type Durations, type RoomEvent, type RoomPlan } from '../shared/room';
 import { viewFor } from '../shared/view';
 import type { RoomRecord, Store } from './store';
 
@@ -56,12 +56,12 @@ export class Rooms {
   constructor(private readonly options: RoomOptions) {}
 
   /** Claims this code. False if a live room already has it. */
-  async create(code: string): Promise<boolean> {
+  async create(code: string, plan: RoomPlan = {}): Promise<boolean> {
     const { store, durations } = this.options;
     const now = Date.now();
     const old = await store.load(code);
     if (old && !expired(old.state, now, durations)) return false;
-    const state = createRoom(code, now);
+    const state = createRoom(code, now, plan);
     // Starting from the clock keeps versions rising when a code is used again.
     return store.save(code, old?.v ?? null, { v: Math.max(now, (old?.v ?? 0) + 1), state, seats: {} }, endOfLife(state, durations));
   }

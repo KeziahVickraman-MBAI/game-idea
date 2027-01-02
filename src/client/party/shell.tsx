@@ -90,6 +90,7 @@ export function GamePicker({ view, net }: Screen) {
         />
       )}
       {isHost(view) && <Options view={view} net={net} game={view.game} />}
+      {isHost(view) && <button type="button" class="link plain" onClick={() => net.send({ type: 'set', night: true })}>Make a night of it</button>}
     </section>
   );
 }
@@ -100,6 +101,19 @@ export function FinalActions({ view, net, result }: Screen & { /** Null when the
   const { min, name } = GAMES[view.game];
   const here = hereNow(view);
   const short = here < min;
+  if (view.night) {
+    const last = view.night.at >= view.night.lineup.length - 1;
+    return (
+      <footer class="actions">
+        {isHost(view) ? (
+          <>
+            <button type="button" class="button" onClick={() => net.send({ type: 'night.next', step: view.step })}>{last ? 'Wrap up the night' : 'What’s next'}</button>
+            {!last && <button type="button" class="button quiet" onClick={() => net.send({ type: 'night.end', step: view.step })}>Call it a night</button>}
+          </>
+        ) : <p class="waiting">{nameOf(view, view.hostId ?? '')} carries on when everyone’s ready</p>}
+      </footer>
+    );
+  }
   const copy = async () => setNote((await copyText(result!())) ? 'Result copied' : 'Could not copy on this browser');
   return (
     <footer class="actions">

@@ -204,7 +204,8 @@ export const charades: GameModule = {
   view,
   stopped(s) {
     const c = s.charades!;
-    if (s.phase === 'acting') c.done.push({ player: c.order.shift()!, words: c.words });
+    // Words already guessed still count. A turn with none was never really taken.
+    if (s.phase === 'acting' && wordsGot(c.words)) c.done.push({ player: c.order.shift()!, words: c.words });
   },
   highlights(s) {
     const best = s.charades!.done.map((t) => ({ who: t.player, got: wordsGot(t.words) })).sort((a, b) => b.got - a.got)[0];

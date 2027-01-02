@@ -1,4 +1,5 @@
 import { BRAND, TAGLINE } from '../../shared/brand';
+import { GAME_IDS, GAMES } from '../../shared/games/catalogue';
 import { adUnit, type Ads } from '../ads';
 import { html, type Html } from '../html';
 import { sitePage } from './layout';
@@ -11,21 +12,22 @@ const PROBLEMS: Record<string, string> = {
 export const home = (problem: string | null, canonical: string, ads: Ads | null): Html => sitePage(
   {
     title: `${BRAND}: ${TAGLINE}`, canonical, className: 'home', ads,
-    description: 'A free party game for 3 to 8 people on their own phones. Match the crowd, dodge the crowd, then hide behind a bluff. No app and no account.',
+    description: 'Free party games for 2 to 8 people in the same room, each on their own phone. Say who’s there and how long you’ve got, and it runs the night. No app and no account.',
   },
   html`<section class="hero"><h1>${TAGLINE}</h1>
-<p class="lede">A party game for 3 to 8 people, each on their own phone. First you try to think like everyone else. Then you try not to. With two you can still play, without the Bluff rounds. On your own, three bots join in.</p>
+<p class="lede">Say who’s in the room, what the mood is and how long you’ve got. You get a line-up of games, one after another, and everyone plays on their own phone.</p>
 ${problem && Object.hasOwn(PROBLEMS, problem) ? html`<p class="notice" role="alert">${PROBLEMS[problem]}</p>` : ''}
-<div class="start"><form method="post" action="/rooms"><button class="button" type="submit">Start a room</button></form>
+<div class="start"><form method="post" action="/rooms" class="start-night"><input type="hidden" name="night" value="1"><button class="button" type="submit">Start a night</button></form>
 <form method="get" action="/join" class="join-form"><label for="code">Got a code?</label>
 <div class="join-row"><input id="code" name="code" maxlength="4" size="5" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="button second" type="submit">Join</button></div></form></div></section>
-<section class="modes" aria-label="The three kinds of round">
-<article class="mode match"><img src="/art/match.svg" alt="" width="120" height="120"><div><h2>Match</h2><p>Name something you’d grab in a power cut. The more people who say what you said, the more you score.</p></div></article>
-<article class="mode hide"><img src="/art/hide.svg" alt="" width="120" height="120"><div><h2>Hide</h2><p>Name a planet. Now you want to be the only one. Two people say Saturn? Both of them crash.</p></div></article>
-<article class="mode bluff"><img src="/art/bluff.svg" alt="" width="120" height="120"><div><h2>Bluff</h2><p>What’s your go-to excuse? Answer so nobody can tell it’s you, then work out who wrote the rest.</p></div></article></section>
-<section class="prose"><h2>Seven rounds, then it’s over</h2>
-<p>One person starts a room and shares the link or the QR code. Everyone joins with a nickname. You get 12 seconds to answer, or 25 when you’re bluffing, and then the answers turn over one at a time. That’s the bit people shout at.</p>
-<p>A game runs for seven rounds and the last one counts double. Then you see who won, who thinks alike, and who nobody can read. Play again if you like. It never starts by itself.</p>
-<p><a href="/how-to-play">How to play, with worked examples</a></p></section>
-<section class="daily-promo"><h2>No party tonight?</h2><p>The daily is five prompts, the same for everyone, once a day. See how your answers compare with everybody else who played.</p><a class="button" href="/daily">Play the daily</a></section>${adUnit(ads)}`,
+<section class="one-game" aria-labelledby="one-game"><h2 id="one-game">Pick one game</h2>
+<form method="post" action="/rooms"><fieldset class="game-cards"><legend class="sr-only">Which game?</legend>
+${GAME_IDS.map((id, i) => html`<label class="game-card"><input class="sr-only" type="radio" name="game" value="${id}"${i === 0 ? html` checked` : ''}><img src="/art/${id}.svg" alt="" width="72" height="72"><span><b>${GAMES[id].name}</b>${GAMES[id].line}<small>${GAMES[id].min} to ${GAMES[id].max} people</small></span></label>`)}
+</fieldset><button class="button" type="submit">Start a room</button></form>
+<p>Sameish is best with three or more. With two you can still play, without the Bluff rounds. On your own, three bots join in.</p></section>
+<section class="prose"><h2>How a night goes</h2>
+<ol class="shape-of-it"><li><b>Warm up</b>Something quick that gets everybody laughing, or arguing about torches and flashlights.</li><li><b>Peak</b>Act things out, or crack a puzzle where everyone has a different clue and nobody can solve it alone.</li><li><b>Wind down</b>Questions worth answering, out loud. They only get personal if everyone says yes.</li></ol>
+<p>Change any game you don’t fancy, skip one on the night, or stop whenever you like. At the end you get a card of the best bits. Then it’s over, and nothing starts by itself.</p>
+<p><a href="/how-to-play">How to play all four games</a></p></section>
+<section class="daily-promo"><h2>No party tonight?</h2><p>The Sameish daily is five prompts, the same for everyone, once a day. See how your answers compare with everybody else who played.</p><a class="button" href="/daily">Play the daily</a></section>${adUnit(ads)}`,
 );

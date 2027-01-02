@@ -1,4 +1,4 @@
-import { BRAND } from './brand';
+import { DAILY } from './brand';
 import { acceptedAnswer, canonical } from './matching';
 import type { Mode, Prompt, PromptBank } from './prompts';
 
@@ -91,10 +91,10 @@ const modeName = { match: 'Match', hide: 'Hide', bluff: 'Bluff' } as const;
 /** Scores only. No prompts and no answers, so it spoils nothing. */
 export function shareText(day: string, rounds: { mode: Mode; score: number | null }[], closed: boolean, origin: string): string {
   const link = `${origin}/daily`;
-  if (rounds.some((r) => r.score === null)) return `I answered the ${BRAND} daily, ${dayLabel(day)}\n${link}`;
+  if (rounds.some((r) => r.score === null)) return `I answered the ${DAILY}, ${dayLabel(day)}\n${link}`;
   const total = rounds.reduce((t, r) => t + r.score!, 0);
   return [
-    `${BRAND} daily, ${dayLabel(day)}`,
+    `${DAILY}, ${dayLabel(day)}`,
     `${total} out of ${rounds.length * 100}${closed ? '' : ' so far'}`,
     rounds.map((r) => `${modeName[r.mode]} ${r.score}`).join(', '),
     link,

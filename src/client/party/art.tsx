@@ -1,7 +1,7 @@
 import type { Mode } from '../../shared/prompts';
 
 /** Eight seats: each has its own outline and face as well as its own colour. */
-const SHAPES = [
+export const SHAPES = [
   'M50 4a46 46 0 1 1 0 92a46 46 0 1 1 0-92z',
   'M22 6h56a16 16 0 0 1 16 16v56a16 16 0 0 1-16 16H22A16 16 0 0 1 6 78V22A16 16 0 0 1 22 6z',
   'M50 5c5 0 9 3 12 8l32 62c5 10-1 20-12 20H18C7 95 1 85 6 75l32-62c3-5 7-8 12-8z',
@@ -11,6 +11,8 @@ const SHAPES = [
   'M50 8c26 0 45 20 45 48v24c0 8-5 12-12 12H17C10 92 5 88 5 80V56C5 28 24 8 50 8z',
   'M30 6h40c10 0 14 4 17 13l9 32c2 7 1 12-4 17L72 88c-5 5-9 6-15 6H43c-6 0-10-1-15-6L8 68c-5-5-6-10-4-17l9-32C16 10 20 6 30 6z',
 ];
+/** The same as `.seat-*` in style.css, for the one place that draws without it. */
+export const SEAT_COLOURS = ['#ff6b7f', '#4db2ff', '#ffae1a', '#43cf78', '#c08dff', '#ff8f4a', '#35d0cf', '#f4e04a'];
 const FACES = [
   <path d="M36 62q14 12 28 0" />, <path d="M38 64h24" />, <path d="M42 70q8 7 16 0" />, <path d="M36 66q7-7 14 0t14 0" />,
   <circle cx="50" cy="66" r="6" />, <path d="M38 62q12 16 24 0z" fill="currentColor" />, <path d="M40 68q10-9 20 0" />, <path d="M40 64l20 4" />,

@@ -3,10 +3,10 @@ import { GAMES, type GameId } from './games/catalogue';
 import { CHARADES_DEFAULTS } from './games/charades';
 import { inGame, moduleOf } from './games/index';
 import {
-  bonusStep, bonusWake, clearGames, forget, goodbye, nightOn, nightRunning, noNight, onward, pick, refreshLineup, remember, setLineup, toBridge, toRecap,
+  bonusStep, bonusWake, clearGames, forget, goodbye, nightRunning, noNight, onward, pick, refreshLineup, remember, setLineup, toBridge, toRecap,
 } from './night';
 import type { Intent, RoomError } from './protocol';
-import { byId, enter, gameOf, MAX_PLAYERS, online, seated, type Context, type Durations, type Player, type RoomState } from './state';
+import { byId, enter, gameOf, MAX_PLAYERS, nightOn, online, seated, type Context, type Durations, type Player, type RoomState } from './state';
 
 export { ROUND_MODES } from './games/sameish';
 export { DURATIONS, MAX_PLAYERS } from './state';

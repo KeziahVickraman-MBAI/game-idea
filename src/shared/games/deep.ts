@@ -5,7 +5,7 @@ import type { Intent, RoomError } from '../protocol';
 import { byId, enter, seated, shuffle, type Context, type Durations, type Player, type RoomState } from '../state';
 import type { DeepView, RoomView } from '../view';
 import { GROUPS, type Group } from './catalogue';
-import { canKeep, keep } from '../night';
+import { canKeep, keep } from './notes';
 import { draw } from './draw';
 import type { GameModule } from './module';
 

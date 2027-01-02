@@ -33,6 +33,7 @@ export function MuteButton() {
 
 /** How far through the game we are, for the dots. */
 function progressOf(v: RoomView): { what: string; index: number; total: number } | null {
+  if (v.phase === 'bridge') return { what: 'Game', index: v.night!.at, total: v.night!.lineup.length };
   if (v.round) return { what: 'Round', index: v.round.index, total: v.round.total };
   if (v.deep) return { what: 'Round', index: v.deep.round - 1, total: v.deep.rounds };
   if (v.crack && v.phase !== 'final') return { what: 'Puzzle', index: v.crack.level, total: v.crack.total };
@@ -42,7 +43,7 @@ function progressOf(v: RoomView): { what: string; index: number; total: number }
 
 export function TopBar({ view, net }: Screen) {
   const at = progressOf(view);
-  const playing = view.phase !== 'lobby' && view.phase !== 'final';
+  const playing = !['lobby', 'final', 'bridge', 'bonus', 'bonusReveal', 'recap'].includes(view.phase);
   const [asking, setAsking] = useState<boolean | null>(null);
   const stay = useRef<HTMLButtonElement>(null);
   const leave = useRef<HTMLButtonElement>(null);

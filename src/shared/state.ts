@@ -130,6 +130,8 @@ export interface Context {
   bank: Content;
 }
 
+/** Whether this room is for a whole night. */
+export const nightOn = (s: RoomState): boolean => s.night?.on === true;
 export const gameOf = (s: RoomState): GameId => s.game ?? 'sameish';
 /** The people here. Bots never count. */
 export const online = (s: RoomState): Player[] => s.players.filter((p) => p.connected && !p.left && !p.bot);

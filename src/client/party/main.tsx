@@ -13,11 +13,14 @@ import { Acting, CharadesFinal, Countdown, Ready, TurnOver } from './charades';
 import { Cracked, CrackFinal, Cracking, PuzzleCard } from './crackit';
 import { Ask, DeepFinal, DeepGuess, LevelCard, ShowGuesses, Talk, Vote } from './deep';
 import { Final, Join, Lobby, Paused, Scores } from './screens';
+import { BonusAsk, BonusReveal, Bridge, Recap } from './night';
 import { useAwake } from './shell';
 import { guestHistory, useRoom } from './socket';
 import { MuteButton, Title, TopBar, type Screen } from './ui';
 
 type Screens = Partial<Record<Phase, (s: Screen) => JSX.Element>>;
+/** The screens between games. They are the same whatever was played. */
+const SHELL: Screens = { lobby: Lobby, bridge: Bridge, bonus: BonusAsk, bonusReveal: BonusReveal, recap: Recap };
 /** Which screen shows each phase. A new game adds its own line here. */
 const SCREENS: Record<GameId, Screens> = {
   sameish: { modeCard: ModeCard, answering: Answer, guessing: Guess, reveal: Reveal, scores: Scores, final: Final },
@@ -46,10 +49,10 @@ function App({ code }: { code: string }) {
   useEffect(() => { if (alone && guestHistory.opening) guestHistory.settle(); }, [alone]);
 
   // Phase names drive the page colour, so a mode is recognisable before anything is read.
-  const mode = view?.round && phase !== 'scores' ? view.round.mode : view && view.game !== 'sameish' && phase !== 'lobby' ? view.game : 'base';
+  const mode = view?.round && phase !== 'scores' ? view.round.mode : view && view.game !== 'sameish' && !['lobby', 'bonus', 'bonusReveal', 'recap'].includes(view.phase) ? view.game : 'base';
   useEffect(() => { document.body.dataset.mode = mode; }, [mode]);
   useEffect(() => scrollTo(0, 0), [phase, view?.step]);
-  useAwake(phase !== undefined && phase !== 'lobby' && phase !== 'final');
+  useAwake(phase !== undefined && phase !== 'lobby' && phase !== 'recap' && (phase !== 'final' || !!view?.night));
 
   // A blink should not flash a warning, so it waits a moment.
   const [lost, setLost] = useState(false);
@@ -69,7 +72,7 @@ function App({ code }: { code: string }) {
 
   const screen = { view, net };
   const key = `${phase}-${view.step}`;
-  const Now = phase === 'lobby' ? Lobby : SCREENS[view.game][view.phase];
+  const Now = SHELL[view.phase] ?? SCREENS[view.game][view.phase];
   return (
     <>
       {banner}

@@ -1,7 +1,8 @@
 import { GAMES, GROUPS, type GameId, type GroupId, type Mood, type NightLength } from './games/catalogue';
 import { CHARADES_DEFAULTS } from './games/charades';
 import { moduleOf } from './games/index';
-import { byId, enter, gameOf, online, seated, type Context, type Durations, type Player, type RoomState } from './state';
+import { ENOUGH } from './games/notes';
+import { byId, enter, gameOf, nightOn, online, seated, type Context, type Durations, type Player, type RoomState } from './state';
 import type { RoomView } from './view';
 
 /** One game in the line-up. */
@@ -46,7 +47,6 @@ export interface Bonus {
 }
 
 export const noNight = (on: boolean): Night => ({ on, mood: null, minutes: null, lineup: [], edited: false, at: 0, leader: null, highlights: [], facts: [] });
-export const nightOn = (s: RoomState): boolean => s.night?.on === true;
 /** The night is under way: past the lobby and not yet over. */
 export const nightRunning = (s: RoomState): boolean => nightOn(s) && s.phase !== 'lobby' && s.phase !== 'recap';
 
@@ -180,16 +180,6 @@ export function remember(s: RoomState): void {
     else if (h.rank > ((n.highlights[old] as { rank?: number }).rank ?? 0)) n.highlights[old] = Object.assign(fresh, { rank: h.rank });
   }
   for (const f of moduleOf(s).facts?.(s) ?? []) n.facts.push({ ...f, from: n.at });
-}
-
-/** Fewer than three, and "who was it?" answers itself. */
-const ENOUGH = 3;
-export const canKeep = (s: RoomState): boolean => nightOn(s) && seated(s).length >= ENOUGH;
-
-export function keep(s: RoomState, by: string, text: string): void {
-  if (!text || !canKeep(s)) return;
-  const id = Math.max(0, ...(s.notes ?? []).map((x) => x.id)) + 1;
-  s.notes = [...(s.notes ?? []), { id, by, text }];
 }
 
 /** After a game, and after each bonus question. At the very end, several may follow each other. */

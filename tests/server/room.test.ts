@@ -209,3 +209,18 @@ describe('pages', () => {
     expect(res.headers.get('Cache-Control')).toBe('no-store');
   });
 });
+
+describe('what a new room is for', () => {
+  const open = async (body?: string) => {
+    const res = await fetch(`${app.origin}/rooms`, { method: 'POST', redirect: 'manual', headers: { Origin: app.origin, ...(body === undefined ? {} : { 'Content-Type': 'application/x-www-form-urlencoded' }) }, ...(body === undefined ? {} : { body }) });
+    expect(res.status).toBe(303);
+    const { state } = (await app.store.load(res.headers.get('Location')!.slice(3)))!;
+    return { night: !!state.night?.on, game: state.game ?? 'sameish' };
+  };
+  it('a night, one game, or Sameish when nothing sensible is said', async () => {
+    expect(await open('night=1')).toEqual({ night: true, game: 'sameish' });
+    expect(await open('game=deep')).toEqual({ night: false, game: 'deep' });
+    expect(await open()).toEqual({ night: false, game: 'sameish' });
+    expect(await open('game=poker&night=')).toEqual({ night: false, game: 'sameish' });
+  });
+});

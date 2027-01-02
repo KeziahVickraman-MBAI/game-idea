@@ -6,6 +6,7 @@ import { adPolicy, adsFor, adsPlanned, adsTxt, type Ads } from './ads';
 import { closedDays, findDay, forgetOldLinks, getDaily, hasPlayed, historyOf, playerOf, postDaily, resultsFor, yesterdayOf } from './daily';
 import { clock, type Context, type Env } from './env';
 import { html } from './html';
+import { GAME_IDS } from '../shared/games/catalogue';
 import { page, readText, redirect, sameOrigin } from './http';
 import { allowed } from './limits';
 import { count, postError } from './metrics';
@@ -20,9 +21,13 @@ const NOTES: Record<string, string | undefined> = notes;
 async function createRoom(request: Request, env: Env, ctx: Context): Promise<Response> {
   if (!sameOrigin(request)) return new Response('Forbidden', { status: 403 });
   if (!(await allowed(env, env.LIMIT_CREATE, request))) return redirect('/?problem=busy');
+  // No form at all is fine: it opens a room for Sameish, as every old link and bookmark expects.
+  const form = new URLSearchParams((await readText(request, 200)) ?? '');
+  const game = GAME_IDS.find((g) => g === form.get('game'));
+  const plan = form.get('night') ? { night: true } : game ? { game } : {};
   for (let i = 0; i < 8; i++) {
     const code = [...crypto.getRandomValues(new Uint8Array(4))].map((b) => CODE_LETTERS[b % 20]).join('');
-    if (await env.ROOMS.create(code)) {
+    if (await env.ROOMS.create(code, plan)) {
       ctx.waitUntil(count(env, ['rooms_created']));
       return redirect(`/r/${code}`);
     }

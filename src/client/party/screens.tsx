@@ -9,6 +9,7 @@ import { copyText } from '../lib/copy';
 import { play } from '../lib/fx';
 import { store } from '../lib/store';
 import { Avatar } from './art';
+import { NightSetup } from './night';
 import { FinalActions, GamePicker, hereNow, shortOf } from './shell';
 import { guestHistory, type Connection } from './socket';
 import { find, isHost, nameOf, Title, type Screen } from './ui';
@@ -104,9 +105,9 @@ export function Lobby({ view, net }: Screen) {
           ))}
         </ul>
       </section>
-      <GamePicker view={view} net={net} />
+      {view.night ? <NightSetup view={view} net={net} /> : <GamePicker view={view} net={net} />}
       <footer class="actions">
-        {host ? (
+        {view.night ? <NightStart view={view} net={net} here={here} /> : host ? (
           <>
             {here < min && <p class="waiting">{shortOf(view, here)}</p>}
             {here < min && small
@@ -116,6 +117,17 @@ export function Lobby({ view, net }: Screen) {
         ) : <p class="waiting">{here < min ? `${min - here} more to start` : `Waiting for ${nameOf(view, view.hostId ?? '')} to start`}</p>}
       </footer>
     </main>
+  );
+}
+
+function NightStart({ view, net, here }: Screen & { here: number }) {
+  const ready = view.night!.lineup.length > 0;
+  if (!isHost(view)) return <p class="waiting">{here < 2 ? 'One more to start' : `Waiting for ${nameOf(view, view.hostId ?? '')} to start`}</p>;
+  return (
+    <>
+      {here < 2 ? <p class="waiting">A night needs at least two of you.</p> : !ready && <p class="waiting">Answer the three questions to see the line-up.</p>}
+      <button type="button" class="button" disabled={here < 2 || !ready} onClick={() => net.send({ type: 'start' })}>Start the night</button>
+    </>
   );
 }
 
@@ -158,7 +170,7 @@ export function resultText(view: RoomView, url: string): string {
   const { ranking, awards } = view.final!;
   const bots = ranking.filter((e) => find(view, e.id)?.bot).length;
   return [
-    `${BRAND}, ${bots ? `${ranking.length - bots} against ${bots} bots` : `${ranking.length} players`}`,
+    `${GAMES.sameish.name}, ${bots ? `${ranking.length - bots} against ${bots} bots` : `${ranking.length} players`}`,
     ...ranking.map((e) => `${e.rank}. ${plainName(view, e.id)} ${e.score}`),
     ...awards.map((a) => `${AWARDS[a.kind].title}: ${a.players.map((id) => plainName(view, id)).join(' and ')}`),
     url,
