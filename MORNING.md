@@ -28,7 +28,7 @@ For phones on the same wifi, open the address it prints, like `http://192.168.1.
 
 **How it was checked**
 
-- 612 rule and server tests, and 55 browser tests in Chromium and WebKit, the engine behind Safari. `npm run verify` runs them all.
+- 612 rule and server tests, and 53 browser tests in Chromium and WebKit, the engine behind Safari. `npm run verify` runs them all.
 - 12 whole nights in a browser, with 2, 3, 5 and 8 players at 360, 390 and 1280 wide. Every screen was checked for fit, accessibility and secrets on the wrong phone.
 - 1,200 random nights of taps, naps, leaves and joins.
 - Three audit rounds. The last two found nothing critical or high. AUDIT.md lists every finding.
