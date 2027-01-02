@@ -6,7 +6,7 @@ const ROOMS = Number(process.argv[2] ?? 50);
 const PLAYERS = Number(process.argv[3] ?? 5);
 const PORT = 8798;
 const BASE = `http://localhost:${PORT}`;
-const server = spawn('node', ['scripts/serve.mjs', String(PORT)], { stdio: process.env.VERBOSE ? 'inherit' : 'ignore' });
+const server = spawn('node', ['scripts/serve.mjs', String(PORT)], { stdio: 'inherit', env: { ...process.env, COUNT_REDIS: '1' } });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const problems = [];
 const waits = [];
@@ -85,4 +85,5 @@ try {
   console.error(e);
 }
 server.kill('SIGTERM');
+await new Promise((r) => server.on('exit', r));
 process.exit(failed ? 1 : 0);

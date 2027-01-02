@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Redis } from 'ioredis';
 import { RedisMemoryServer } from 'redis-memory-server';
 import { startLocal } from '../dist/server/local.js';
 import { migrate } from './migrate.mjs';
@@ -63,10 +64,21 @@ if (dev) {
   stops.push(() => { front.close(); for (const s of open) s.destroy(); });
 }
 
+/** How many commands the run cost, counting those inside scripts. Upstash's free plan has a monthly limit. */
+async function countRedis() {
+  const db = new Redis(vars.REDIS_URL);
+  const stats = [...(await db.info('commandstats')).matchAll(/cmdstat_([\w|]+):calls=(\d+)/g)].map(([, name, n]) => [name, Number(n)]);
+  db.disconnect();
+  const sum = (list) => list.reduce((t, [, n]) => t + n, 0);
+  const sent = stats.filter(([name]) => ['eval', 'hget', 'subscribe', 'unsubscribe', 'hdel'].includes(name));
+  console.log(`redis commands: ${sum(stats)} in all`, Object.fromEntries(stats), `direct at most ${sum(sent)}`);
+}
+
 let stopping = false;
 async function stop() {
   if (stopping) return;
   stopping = true;
+  if (process.env.COUNT_REDIS) await countRedis();
   for (const s of stops) s();
   for (const a of apps) a.stop();
   await redis.stop();

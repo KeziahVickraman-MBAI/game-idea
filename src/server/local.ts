@@ -1,3 +1,4 @@
+import { createClient } from '@libsql/client';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { extname, join } from 'node:path';
@@ -29,7 +30,7 @@ export interface Local { server: Server; stop: () => void }
 
 /** The same app Vercel runs, on this computer. */
 export function startLocal(vars: Record<string, string | undefined>, dir = 'dist/client'): Local {
-  const { env, store } = connect(vars);
+  const { env, store } = connect(vars, createClient);
   const server = createApp(env, { proxied: false, waitUntil: (work) => void work, first: files(dir) });
   return {
     server,

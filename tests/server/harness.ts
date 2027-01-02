@@ -1,3 +1,5 @@
+import { createClient } from '@libsql/client';
+import { createClient as createHttpClient } from '@libsql/client/http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
@@ -19,10 +21,19 @@ afterAll(() => { for (const c of cleanups.reverse()) c(); });
 
 /** An empty database that goes away with the test file. */
 async function freshDb(): Promise<Db> {
+  // Optional: the same tests over HTTPS, as in production, against a local Turso server (sqld).
+  // Its database is not emptied between files, so run one file at a time against a new one.
+  const remote = process.env.TEST_TURSO_URL;
+  if (remote) {
+    await migrate(remote);
+    const db = openDb(createHttpClient, remote);
+    cleanups.push(() => db.close());
+    return db;
+  }
   const dir = mkdtempSync(join(tmpdir(), 'sameish-test-'));
   const url = `file:${join(dir, 'test.db')}`;
   await migrate(url);
-  const db = openDb(url);
+  const db = openDb(createClient, url);
   cleanups.push(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
   return db;
 }

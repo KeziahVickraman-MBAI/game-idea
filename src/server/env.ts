@@ -1,5 +1,5 @@
 import { DURATIONS, type Durations } from '../shared/room';
-import { openDb, type Db } from './db';
+import { openDb, type CreateClient, type Db } from './db';
 import { count } from './metrics';
 import { Rooms, SOCKET_LIFE, type SocketLife } from './rooms';
 import { Store, type RateLimit } from './store';
@@ -68,11 +68,11 @@ export function createEnv(vars: Vars, DB: Db, store: Store): Env {
 }
 
 /** From the variables that Vercel's Turso and Upstash integrations set. */
-export function connect(from: Source): { env: Env; store: Store } {
+export function connect(from: Source, createClient: CreateClient): { env: Env; store: Store } {
   const missing = ['TURSO_DATABASE_URL', 'REDIS_URL'].filter((name) => !from[name]);
   if (missing.length) throw new Error(`Missing ${missing.join(' and ')}. Add Turso and Upstash Redis to this project, then redeploy.`);
   const store = new Store(from.REDIS_URL!);
-  return { env: createEnv(readVars(from), openDb(from.TURSO_DATABASE_URL!, from.TURSO_AUTH_TOKEN), store), store };
+  return { env: createEnv(readVars(from), openDb(createClient, from.TURSO_DATABASE_URL!, from.TURSO_AUTH_TOKEN), store), store };
 }
 
 export const testing = (env: Vars): boolean => env.TEST_HOOKS === '1';

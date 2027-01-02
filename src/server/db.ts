@@ -1,4 +1,4 @@
-import { createClient, type Client, type InValue } from '@libsql/client';
+import type { Client, InValue } from '@libsql/client';
 
 export interface Rows<T> { results: T[] }
 
@@ -36,5 +36,8 @@ export class Db {
   }
 }
 
-export const openDb = (url: string, authToken?: string): Db =>
+/** Makes a client. Vercel gets the HTTPS one, because the one that also reads files needs a native binary. */
+export type CreateClient = (config: { url: string; authToken?: string; intMode: 'number' }) => Client;
+
+export const openDb = (createClient: CreateClient, url: string, authToken?: string): Db =>
   new Db(createClient({ url, intMode: 'number', ...(authToken ? { authToken } : {}) }));

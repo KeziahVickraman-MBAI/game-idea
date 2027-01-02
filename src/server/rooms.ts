@@ -111,6 +111,8 @@ class LiveRoom {
   }
 
   private failed(what: string, e: unknown): void {
+    // On the way out, losing Redis is expected and nobody is left to tell.
+    if (this.stopped) return;
     // The name only. Messages can carry what a player typed.
     console.error(what, e instanceof Error ? e.name : 'unknown');
   }
