@@ -6,7 +6,8 @@ import {
 import { normalise } from '../shared/matching';
 import { BANK, type Prompt } from '../shared/prompts';
 import { isClean } from '../shared/wordfilter';
-import { clock, type Env } from './env';
+import type { Rows } from './db';
+import { clock, type Context, type Env } from './env';
 import { json, readText, sameOrigin } from './http';
 import { allowed } from './limits';
 import { count } from './metrics';
@@ -88,7 +89,7 @@ async function readJson(request: Request): Promise<unknown> {
 }
 
 /** All five answers at once. One transaction, so an attempt is counted fully or not at all. */
-export async function postDaily(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+export async function postDaily(request: Request, env: Env, ctx: Context): Promise<Response> {
   if (!sameOrigin(request)) return json({ error: 'forbidden' }, 403);
   if (!(await allowed(env, env.LIMIT_WRITE, request))) return json({ error: 'slow' }, 429);
   const parsed = v.safeParse(submission, await readJson(request));
@@ -160,10 +161,10 @@ export async function resultsFor(env: Env, day: Day, player: string | null): Pro
     db.prepare(`SELECT a.prompt, a.text, a.valid, (SELECT SUM(t.count) FROM daily_tally t WHERE t.day = a.day AND t.prompt = a.prompt AND t.key = a.key) AS same
       FROM daily_answer a WHERE a.day = ? AND a.player = ?`).bind(day.day, player ?? ''),
   ])) as [
-    D1Result<{ prompt: string; answers: number }>,
-    D1Result<{ prompt: string; key: string; variant: string; n: number }>,
-    D1Result<{ key: string }>,
-    D1Result<{ prompt: string; text: string; valid: number; same: number }>,
+    Rows<{ prompt: string; answers: number }>,
+    Rows<{ prompt: string; key: string; variant: string; n: number }>,
+    Rows<{ key: string }>,
+    Rows<{ prompt: string; text: string; valid: number; same: number }>,
   ];
   // The owner types a wording. Hide every wording counted with it, whichever is commonest today.
   const secret = new Set(hidden.results.flatMap((h) => [h.key, foldKey(normalise(h.key))]));

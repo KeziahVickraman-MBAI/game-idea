@@ -1,68 +1,51 @@
-import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
-import { env, exports } from 'cloudflare:workers';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CLOSE, type ClientMessage, type ServerMessage } from '../../src/shared/protocol';
-import type { RoomState } from '../../src/shared/room';
-import type { RoomView } from '../../src/shared/view';
-import type { Room } from '../../src/worker/room';
+import { readFileSync } from 'node:fs';
+import { request } from 'node:http';
+import { Redis } from 'ioredis';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { CLOSE } from '../../src/shared/protocol';
+import { readVars } from '../../src/server/env';
+import type { RoomRecord } from '../../src/server/store';
+import { fetchApp, Phone as Client, redisUrl, serve, testEnv } from './harness';
 
 const ORIGIN = 'https://game.test';
 let n = 0;
 const LETTERS = 'BCDFGHJKLM';
 const freshCode = () => `X${LETTERS[Math.floor(n / 100) % 10]}${LETTERS[Math.floor(n / 10) % 10]}${LETTERS[n++ % 10]}`;
-const stub = (code: string) => env.ROOMS.getByName(code);
-
-class Phone {
-  messages: ServerMessage[] = [];
-  closed: number | null = null;
-  token: string | null = null;
-  private constructor(readonly ws: WebSocket) {
-    ws.addEventListener('message', (e) => {
-      const m = JSON.parse(e.data as string) as ServerMessage;
-      if (m.type === 'welcome') this.token = m.token;
-      this.messages.push(m);
-    });
-    ws.addEventListener('close', (e) => { this.closed = e.code; });
-    ws.accept();
-  }
-  static async open(code: string, headers: Record<string, string> = {}): Promise<Phone> {
-    const res = await exports.default.fetch(new Request(`${ORIGIN}/api/rooms/${code}/ws`, {
-      headers: { Upgrade: 'websocket', Origin: ORIGIN, ...headers },
-    }));
-    expect(res.status).toBe(101);
-    return new Phone(res.webSocket!);
-  }
-  static async join(code: string, name: string): Promise<Phone> {
-    const p = await Phone.open(code);
-    p.send({ type: 'join', name, returning: false });
-    await p.until(() => p.view !== undefined);
-    return p;
-  }
-  send(m: ClientMessage) { this.ws.send(JSON.stringify(m)); }
-  get view(): RoomView | undefined {
-    const last = this.messages.findLast((m) => m.type === 'view');
-    return last?.type === 'view' ? last.view : undefined;
-  }
-  get errors() { return this.messages.flatMap((m) => (m.type === 'error' ? [m.error] : [])); }
-  until(check: () => boolean) { return vi.waitFor(() => { if (!check()) throw new Error(`waiting: ${JSON.stringify(this.messages.at(-1))}`); }, 2000); }
+const app = await serve();
+/** With nothing set, as it ships. */
+const { env } = await testEnv();
+const create = (code: string) => app.env.ROOMS.create(code);
+const Phone = {
+  open: (code: string) => Client.open(app, code),
+  join: (code: string, name: string) => Client.join(app, code, name),
+};
+const redis = new Redis(redisUrl());
+afterAll(() => redis.disconnect());
+/** Changes what is stored behind the server's back, as a newer version, and tells it. */
+async function tamper(code: string, change: (state: RoomRecord['state']) => void): Promise<void> {
+  const rec = (await app.store.load(code))!;
+  change(rec.state);
+  rec.v += 1;
+  await redis.hset(`room:${code}`, 'v', rec.v, 'data', JSON.stringify(rec));
+  await redis.publish(`room:${code}`, JSON.stringify(rec));
 }
 
 const room = async (players = 3) => {
   const code = freshCode();
-  expect(await stub(code).create(code)).toBe(true);
-  const phones: Phone[] = [];
+  expect(await create(code)).toBe(true);
+  const phones: Client[] = [];
   for (let i = 0; i < players; i++) phones.push(await Phone.join(code, `P${i}`));
   return { code, phones };
 };
-const peek = (code: string) => runInDurableObject(stub(code), (_: Room, ctx) => ctx.storage.kv.get<RoomState>('room'));
+const peek = async (code: string) => (await app.store.load(code))?.state;
 
 afterEach(() => vi.useRealTimers());
 
-describe('Room Durable Object', () => {
+describe('a room', () => {
   it('claims a code once', async () => {
     const code = freshCode();
-    expect(await stub(code).create(code)).toBe(true);
-    expect(await stub(code).create(code)).toBe(false);
+    expect(await create(code)).toBe(true);
+    expect(await create(code)).toBe(false);
   });
   it('closes with "gone" when no room has the code', async () => {
     const p = await Phone.open(freshCode());
@@ -73,7 +56,6 @@ describe('Room Durable Object', () => {
     phones[0]!.send({ type: 'start' });
     await phones[0]!.until(() => phones[0]!.view!.phase === 'modeCard');
     await vi.waitFor(async () => {
-      await runDurableObjectAlarm(stub(code));
       expect((await peek(code))!.phase).toBe('answering');
     }, { timeout: 5000, interval: 200 });
   });
@@ -81,8 +63,11 @@ describe('Room Durable Object', () => {
     const { code, phones } = await room();
     phones[0]!.send({ type: 'start' });
     await phones[1]!.until(() => phones[1]!.view!.phase !== 'lobby');
-    await evictDurableObject(stub(code));
-    const again = await Phone.open(code);
+    // The first server is told to stop. Another one, which has never seen this room, takes over.
+    const other = await serve();
+    app.env.ROOMS.shutdown();
+    await phones[1]!.until(() => phones[1]!.closed === 1012);
+    const again = await Client.open(other, code);
     again.send({ type: 'hello', token: phones[1]!.token });
     await again.until(() => again.view?.you === phones[1]!.view!.you);
     expect(again.view!.phase).not.toBe('lobby');
@@ -119,17 +104,24 @@ describe('Room Durable Object', () => {
   });
   it('deletes everything 24 hours after the last activity', async () => {
     const { code, phones } = await room();
-    await runInDurableObject(stub(code), (instance: Room, ctx) => {
-      const state = ctx.storage.kv.get<RoomState>('room')!;
-      state.lastActivity = Date.now() - 24 * 3_600_000;
-      (instance as unknown as { state: RoomState }).state = state;
-      void ctx.storage.setAlarm(Date.now() + 60_000);
-    });
-    await runDurableObjectAlarm(stub(code));
+    await tamper(code, (state) => { state.lastActivity = Date.now() - 24 * 3_600_000; });
     await phones[0]!.until(() => phones[0]!.closed === CLOSE.gone);
-    expect(await peek(code)).toBeUndefined();
-    expect(await stub(code).create(code)).toBe(true);
+    // Redis deletes the record by itself, at the time set when it was last saved.
+    const { code: quiet } = await room(1);
+    const left = (await redis.pttl(`room:${quiet}`)) / 3_600_000;
+    expect(left).toBeGreaterThan(23.9);
+    expect(left).toBeLessThanOrEqual(24);
+    expect(await create(code)).toBe(true);
   });
+});
+
+/** The status a raw upgrade request gets, before any socket opens. */
+const upgrade = (path: string, headers: Record<string, string>) => new Promise<{ status: number }>((resolve, reject) => {
+  const req = request(app.origin + path, { headers: { Connection: 'Upgrade', 'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==', 'Sec-WebSocket-Version': '13', ...headers } });
+  req.on('response', (res) => { res.resume(); resolve({ status: res.statusCode! }); });
+  req.on('upgrade', (res, socket) => { socket.destroy(); resolve({ status: res.statusCode! }); });
+  req.on('error', reject);
+  req.end();
 });
 
 describe('hostile input', () => {
@@ -152,7 +144,7 @@ describe('hostile input', () => {
   });
   it('drops the oldest idle visitor at the socket limit, so idlers cannot lock players out', async () => {
     const { code, phones } = await room(2);
-    const idlers: Phone[] = [];
+    const idlers: Client[] = [];
     for (let i = 0; i < 30; i++) idlers.push(await Phone.open(code));
     await idlers[0]!.until(() => idlers[0]!.closed === 1013);
     const late = await Phone.join(code, 'Late');
@@ -160,31 +152,36 @@ describe('hostile input', () => {
     const back = await Phone.open(code);
     back.send({ type: 'hello', token: phones[1]!.token });
     await back.until(() => back.view?.you === phones[1]!.view!.you);
-    expect(await runInDurableObject(stub(code), (_: Room, ctx) => ctx.getWebSockets().filter((w) => w.readyState === 1).length)).toBeLessThanOrEqual(24);
+    expect([...phones, ...idlers, late, back].filter((p) => p.ws.readyState === 1).length).toBeLessThanOrEqual(24);
   });
   it('keeps its alarm even if a step throws', async () => {
-    const { code } = await room(3);
-    await runInDurableObject(stub(code), (instance: Room) => {
-      (instance as unknown as { state: { rounds: unknown } }).state.rounds = null;
-      (instance as unknown as { state: { phase: string } }).state.phase = 'answering';
-    });
-    await runDurableObjectAlarm(stub(code));
-    expect(await runInDurableObject(stub(code), (_: Room, ctx) => ctx.storage.getAlarm())).toBeGreaterThan(Date.now());
-  });
+    const { code, phones } = await room(3);
+    phones[0]!.send({ type: 'start' });
+    await phones[0]!.until(() => phones[0]!.view!.phase === 'modeCard');
+    const rounds = (await peek(code))!.rounds;
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // No rounds while answering is impossible, and throws inside the rules.
+    await tamper(code, (state) => { Object.assign(state, { rounds: null, phase: 'answering' }); }).catch(() => {});
+    await vi.waitFor(() => expect(log).toHaveBeenCalled(), 8000);
+    log.mockRestore();
+    await tamper(code, (state) => { Object.assign(state, { rounds, phase: 'modeCard', endsAt: Date.now() - 1 }); });
+    // It still has a clock: a broken step did not stop the next one.
+    await vi.waitFor(async () => expect((await peek(code))!.phase).not.toBe('modeCard'), 8000);
+  }, 20_000);
   it('refuses other sites, missing origins, bad codes and plain requests', async () => {
-    const go = (path: string, headers: Record<string, string>) => exports.default.fetch(new Request(ORIGIN + path, { headers }));
+    const go = (path: string, headers: Record<string, string>) => upgrade(path, headers);
     const up = { Upgrade: 'websocket' };
     expect((await go('/api/rooms/BCDF/ws', { ...up, Origin: 'https://evil.test' })).status).toBe(403);
     expect((await go('/api/rooms/BCDF/ws', up)).status).toBe(403);
-    expect((await go('/api/rooms/AAAA/ws', { ...up, Origin: ORIGIN })).status).toBe(404);
-    expect((await go('/api/rooms/BCDF/ws', { Origin: ORIGIN })).status).toBe(426);
-    expect((await exports.default.fetch(new Request(`${ORIGIN}/rooms`, { method: 'POST', headers: { Origin: 'https://evil.test' } }))).status).toBe(403);
+    expect((await go('/api/rooms/AAAA/ws', { ...up, Origin: app.origin })).status).toBe(404);
+    expect((await fetchApp(new Request(`${ORIGIN}/api/rooms/BCDF/ws`, { headers: { Origin: ORIGIN } }), env)).status).toBe(426);
+    expect((await fetchApp(new Request(`${ORIGIN}/rooms`, { method: 'POST', headers: { Origin: 'https://evil.test' } }), env)).status).toBe(403);
   });
 });
 
 describe('pages', () => {
   it('creates a room and counts it', async () => {
-    const res = await exports.default.fetch(new Request(`${ORIGIN}/rooms`, { method: 'POST', headers: { Origin: ORIGIN }, redirect: 'manual' }));
+    const res = await fetchApp(new Request(`${ORIGIN}/rooms`, { method: 'POST', headers: { Origin: ORIGIN }, redirect: 'manual' }), env);
     expect(res.status).toBe(303);
     expect(res.headers.get('Location')).toMatch(/^\/r\/[BCDFGHJKLMNPQRSTVWXZ]{4}$/);
     await vi.waitFor(async () => {
@@ -193,7 +190,7 @@ describe('pages', () => {
     });
   });
   it('limits room creation per address', async () => {
-    const make = () => exports.default.fetch(new Request(`${ORIGIN}/rooms`, { method: 'POST', headers: { Origin: ORIGIN, 'CF-Connecting-IP': '203.0.113.9' }, redirect: 'manual' }));
+    const make = () => fetchApp(new Request(`${ORIGIN}/rooms`, { method: 'POST', headers: { Origin: ORIGIN, 'x-client-ip': '203.0.113.9' }, redirect: 'manual' }), env);
     const got: (string | null)[] = [];
     for (let i = 0; i < 14; i++) got.push((await make()).headers.get('Location'));
     expect(got[0]).toMatch(/^\/r\//);
@@ -201,10 +198,13 @@ describe('pages', () => {
   });
   it('never has test hooks on in the shipped config', () => {
     expect(env.TEST_HOOKS).toBeUndefined();
+    expect(readFileSync('vercel.json', 'utf8')).not.toContain('TEST_');
+    // Even if someone sets it in the dashboard.
+    expect(readVars({ VERCEL: '1', TEST_HOOKS: '1', TEST_DURATIONS: '{}' })).not.toHaveProperty('TEST_HOOKS');
     expect(env.ADS_ENABLED).toBe('false');
   });
   it('sends a policy on the game page that allows only our own scripts', async () => {
-    const res = await exports.default.fetch(new Request(`${ORIGIN}/r/BCDF`));
+    const res = await fetchApp(new Request(`${ORIGIN}/r/BCDF`), env);
     expect(res.headers.get('Content-Security-Policy')).toContain("script-src 'self';");
     expect(res.headers.get('Cache-Control')).toBe('no-store');
   });

@@ -4,46 +4,47 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.19"
+    "node": "24.x"
   },
   "scripts": {
-    "build": "npm run build:client && npm run build:worker",
+    "build": "npm run build:client && npm run build:server",
     "build:client": "vite build",
-    "build:worker": "wrangler deploy --dry-run --outdir dist/worker",
-    "db:local": "wrangler d1 migrations apply DB --local",
-    "dev": "npm run build:client && npm run db:local && X_LOCAL_EXPLORER=false wrangler dev --ip 0.0.0.0 --port 8787",
-    "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.client.json && tsc -p tsconfig.node.json",
+    "build:server": "vite build --config vite.server.config.ts",
+    "db:migrate": "node scripts/migrate.mjs",
+    "dev": "npm run build && node scripts/serve.mjs 8787 --dev",
+    "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.client.json && tsc -p tsconfig.node.json",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "load": "node scripts/load.mjs",
-    "metrics": "wrangler d1 execute DB --command \"SELECT day, name, count FROM metric ORDER BY day DESC, name\"",
+    "sql": "node scripts/sql.mjs",
+    "metrics": "node scripts/sql.mjs \"SELECT day, name, count FROM metric ORDER BY day DESC, name\"",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run build && npm run test:e2e"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "6.0.1",
     "@fontsource/bagel-fat-one": "6.0.1",
+    "@libsql/client": "0.18.0",
+    "@vercel/functions": "4.0.10",
+    "ioredis": "6.2.0",
     "preact": "11.3.0",
     "qrcode-generator": "2.0.4",
-    "valibot": "1.6.0"
+    "valibot": "1.6.0",
+    "ws": "8.23.4"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@cloudflare/vitest-plugin": "1.13.2",
-    "@cloudflare/workers-types": "5.20261229.1",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.1",
     "@types/node": "24.19.5",
+    "@types/ws": "8.18.2",
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.15.1",
+    "redis-memory-server": "0.18.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.79.0",
     "vite": "8.4.6",
-    "vitest": "5.1.2",
-    "wrangler": "4.177.0"
-  },
-  "overrides": {
-    "ws": "8.23.4"
+    "vitest": "5.1.2"
   }
 }

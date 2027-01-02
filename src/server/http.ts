@@ -45,12 +45,15 @@ export function sameOrigin(request: Request): boolean {
   }
 }
 
+/** Set by node.ts from what the host or the socket says, replacing anything the visitor sent. */
+export const CLIENT_IP = 'x-client-ip';
+
 /**
- * Used as a rate limit key only. Never stored or logged.
+ * Used as a rate limit key only. Redis drops it when the minute ends. Never logged.
  * A home gets a whole IPv6 /64, so its first four groups count as one address.
  */
 export function clientKey(request: Request): string {
-  const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
+  const ip = request.headers.get(CLIENT_IP) ?? 'local';
   if (!ip.includes(':')) return ip;
   const [head = '', tail] = ip.toLowerCase().split('::');
   const front = head.split(':').filter(Boolean);

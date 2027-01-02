@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { adsFor } from '../../src/worker/ads';
-import type { Env } from '../../src/worker/env';
-import { archiveDay } from '../../src/worker/pages/daily';
+import { adsFor } from '../../src/server/ads';
+import type { Env } from '../../src/server/env';
+import { archiveDay } from '../../src/server/pages/daily';
 import { BANK } from '../../src/shared/prompts';
 
 const on = { ADS_ENABLED: 'true', ADSENSE_CLIENT: 'ca-pub-0000000000000000', ADSENSE_SLOT_ARCHIVE: '1000000002', ADSENSE_SLOT_HOME: '', ADSENSE_SLOT_RESULTS: '' } as Env;

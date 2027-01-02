@@ -4,7 +4,7 @@ import { CODE_LETTERS, parseCode } from '../shared/code';
 import { dayOf, isDay, nextMidnight } from '../shared/daily';
 import { adPolicy, adsFor, adsPlanned, adsTxt, type Ads } from './ads';
 import { closedDays, findDay, forgetOldLinks, getDaily, hasPlayed, historyOf, playerOf, postDaily, resultsFor, yesterdayOf } from './daily';
-import { clock, type Env } from './env';
+import { clock, type Context, type Env } from './env';
 import { html } from './html';
 import { page, readText, redirect, sameOrigin } from './http';
 import { allowed } from './limits';
@@ -14,17 +14,15 @@ import { archiveDay, archiveIndex, dailyGame, dailyResults, hasNumbers, isThin, 
 import { home } from './pages/home';
 import { gameShell } from './pages/layout';
 
-export { Room } from './room';
-
 /** Notes on finished days, written by a person. Keyed by date. */
 const NOTES: Record<string, string | undefined> = notes;
 
-async function createRoom(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+async function createRoom(request: Request, env: Env, ctx: Context): Promise<Response> {
   if (!sameOrigin(request)) return new Response('Forbidden', { status: 403 });
   if (!(await allowed(env, env.LIMIT_CREATE, request))) return redirect('/?problem=busy');
   for (let i = 0; i < 8; i++) {
     const code = [...crypto.getRandomValues(new Uint8Array(4))].map((b) => CODE_LETTERS[b % 20]).join('');
-    if (await env.ROOMS.getByName(code).create(code)) {
+    if (await env.ROOMS.create(code)) {
       ctx.waitUntil(count(env, ['rooms_created']));
       return redirect(`/r/${code}`);
     }
@@ -32,13 +30,24 @@ async function createRoom(request: Request, env: Env, ctx: ExecutionContext): Pr
   return redirect('/?problem=busy');
 }
 
-async function socket(request: Request, env: Env, rawCode: string): Promise<Response> {
-  if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
+/** Checks a WebSocket request. Returns the room it may join, or the answer that turns it away. */
+export async function admit(request: Request, env: Env): Promise<string | Response> {
+  const raw = SOCKET.exec(new URL(request.url).pathname)?.[1];
+  if (!raw) return new Response('Not found', { status: 404 });
+  if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
   if (!sameOrigin(request)) return new Response('Forbidden', { status: 403 });
-  const code = parseCode(rawCode);
+  const code = parseCode(raw);
   if (!code) return new Response('Not found', { status: 404 });
   if (!(await allowed(env, env.LIMIT_JOIN, request))) return new Response('Too many', { status: 429 });
-  return env.ROOMS.getByName(code).fetch(request);
+  return code;
+}
+const SOCKET = /^\/api\/rooms\/([^/]+)\/ws$/;
+
+/** Vercel calls this once a day. The secret is what proves it is Vercel. */
+async function cron(request: Request, env: Env): Promise<Response> {
+  if (!env.CRON_SECRET || request.headers.get('Authorization') !== `Bearer ${env.CRON_SECRET}`) return new Response('Forbidden', { status: 401 });
+  await forgetOldLinks(env, clock(env, request));
+  return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
 }
 
 const ONCE_AN_HOUR = 'public, max-age=3600';
@@ -105,7 +114,7 @@ async function sitemap(env: Env, url: URL, today: string): Promise<Response> {
   });
 }
 
-async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+async function route(request: Request, env: Env, ctx: Context): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') || '/' : '/';
   const { host } = url;
@@ -116,8 +125,8 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     if (path === '/api/oops') return postError(request, env, ctx);
     if (path === '/report') return postReport(request, env, url);
   }
-  const ws = /^\/api\/rooms\/([^/]+)\/ws$/.exec(path);
-  if (ws) return socket(request, env, ws[1]!);
+  // A real WebSocket request goes to `admit` and never gets here.
+  if (SOCKET.test(path)) return new Response('Expected a WebSocket', { status: 426 });
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
 
   const room = /^\/r\/([^/]+)$/.exec(path);
@@ -145,6 +154,8 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     case '/daily':
       if (await hasPlayed(env, today, playerOf(request))) return redirect('/daily/results');
       return page(dailyGame(canonical), host);
+    case '/api/cron':
+      return cron(request, env);
     case '/api/daily':
       return getDaily(request, env);
     case '/daily/results':
@@ -177,18 +188,13 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   }
 }
 
-export default {
-  async fetch(request, env, ctx) {
-    try {
-      return await route(request, env, ctx);
-    } catch (e) {
-      // The name only. Messages can carry what a player typed.
-      console.error('request failed', e instanceof Error ? e.name : 'unknown');
-      ctx.waitUntil(count(env, ['error_server']));
-      return new Response('Something broke. Try again.', { status: 500 });
-    }
-  },
-  async scheduled(controller, env) {
-    await forgetOldLinks(env, controller.scheduledTime);
-  },
-} satisfies ExportedHandler<Env>;
+export async function handle(request: Request, env: Env, ctx: Context): Promise<Response> {
+  try {
+    return await route(request, env, ctx);
+  } catch (e) {
+    // The name only. Messages can carry what a player typed.
+    console.error('request failed', e instanceof Error ? e.name : 'unknown');
+    ctx.waitUntil(count(env, ['error_server']));
+    return new Response('Something broke. Try again.', { status: 500 });
+  }
+}

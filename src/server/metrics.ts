@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { clock, type Env } from './env';
+import { clock, type Context, type Env } from './env';
 import { readText, sameOrigin } from './http';
 import { allowed } from './limits';
 
@@ -21,7 +21,7 @@ const KINDS = new Set(['Error', 'TypeError', 'RangeError', 'ReferenceError', 'Sy
 const oops = v.strictObject({ name: v.pipe(v.string(), v.maxLength(60)), screen: v.picklist(['party', 'daily']) });
 
 /** Counts a browser error by kind. Messages are never sent, since they can hold what someone typed. */
-export async function postError(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+export async function postError(request: Request, env: Env, ctx: Context): Promise<Response> {
   if (!sameOrigin(request)) return new Response(null, { status: 403 });
   if (!(await allowed(env, env.LIMIT_REPORT, request))) return new Response(null, { status: 429 });
   const body = await readText(request, 200);
