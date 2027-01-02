@@ -26,7 +26,14 @@ For phones on the same wifi, open the address it prints, like `http://192.168.1.
 - **Deep:** questions you can answer, swap or pass. Friends guess first. Going a level deeper takes a private yes from everyone.
 - **Everything from before:** the daily, the archive, bots, Start anyway, old room links.
 
-@@CHECKS@@
+**How it was checked**
+
+- 612 rule and server tests, and 55 browser tests in Chromium and WebKit, the engine behind Safari. `npm run verify` runs them all.
+- 12 whole nights in a browser, with 2, 3, 5 and 8 players at 360, 390 and 1280 wide. Every screen was checked for fit, accessibility and secrets on the wrong phone.
+- 1,200 random nights of taps, naps, leaves and joins.
+- Three audit rounds. The last two found nothing critical or high. AUDIT.md lists every finding.
+
+**One thing I couldn't explain.** In one WebKit run, dragging a shape in Crack It moved the wrong shape. The Mac was overloaded at the time. I then did 1,075 more drags and it never happened again. Watch for it in step 3. Tapping a shape and then its new place also works.
 
 ## What doesn't, or isn't proven
 
@@ -60,6 +67,8 @@ DECISIONS.md has all of them. The new ones start at 65.
 - If nobody says who's in the room, Deep stays light.
 - A Sameish game inside a night doesn't count in your "groups that play again" number.
 - The daily is still called "Sameish daily".
+- If the host is the one holding things up, anyone can carry on without them after a wait.
+- Between games the host can remove someone who went home.
 
 ## Reference
 
