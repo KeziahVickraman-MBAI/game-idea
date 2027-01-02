@@ -246,6 +246,14 @@ describe('charades when people come and go', () => {
     expect(s.c.teams).toBeUndefined();
     expect(s.c.total).toBe(2);
     s.playTurn();
+    // The same when the last of a side leaves in the middle of their own turn.
+    const t = new Act(4, { teams: true });
+    const gone = t.c.teams!.find((x) => !x.players.includes('p0'))!.players;
+    while (!gone.includes(t.c.performer)) { t.playTurn(); t.next(); }
+    const last = t.begin();
+    for (const id of [...gone.filter((x) => x !== last), last]) t.do(id, { type: 'leave' });
+    expect(t.phase).toBe('turnOver');
+    expect(t.c.teams === undefined || t.state.charades!.order.length === 0).toBe(true);
   });
   it('takes someone who leaves off their side, unless they have had their turn', () => {
     const s = new Act(6, { teams: true });

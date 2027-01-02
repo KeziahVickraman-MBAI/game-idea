@@ -16,9 +16,8 @@ const plain = (view: Screen['view'], id: string) => find(view, id)?.name ?? 'Som
 function Frame({ view, net, children, actions }: Screen & { children: ComponentChildren; actions: ComponentChildren }) {
   const d = view.deep!;
   const away = d.spotlight !== '' && !find(view, d.spotlight)?.connected;
-  const talking = view.phase === 'deepTalk' || view.phase === 'deepShow';
   const slow = useStill(view.step, DURATIONS.slowDeep) && d.spotlight !== '' && d.spotlight !== view.you;
-  const silent = useStill(view.step, talking ? DURATIONS.slowTalk : DURATIONS.slowDeep);
+  const silent = useStill(view.step, view.phase === 'deepAsk' ? DURATIONS.slowDeep : DURATIONS.slowTalk);
   const canSkip = isHost(view) ? away || slow : d.spotlight === view.hostId && !away && silent;
   return (
     <main class="deep">

@@ -48,7 +48,7 @@ export const DURATIONS = {
   /** How long before the host may move on without someone who is here but not looking. */
   slow: 15_000,
   slowDeep: 60_000,
-  /** The same, for guests, when the host is the one talking. Long, because talking looks the same as being gone. */
+  /** The same, for guests, once the host has chosen to answer. Long, because talking looks the same as being gone. */
   slowTalk: 300_000,
   deepVote: 60_000,
   bonus: 30_000,

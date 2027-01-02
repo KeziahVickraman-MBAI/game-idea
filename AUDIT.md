@@ -202,11 +202,11 @@ A fresh reviewer, 800 more random nights. **Critical: none. High: none. Medium: 
 
 ## Round 3
 
-A fresh reviewer on the round 2 fixes alone. **Critical: none. High: none. Medium: five. Low: seven.** All fixed.
+A fresh reviewer on the round 2 fixes alone. **Critical: none. High: none. Medium: five. Low: seven.** Fixed, except two parts accepted in decision 106: a stand-in host can still remove the person who set up the night, and a night that drops to two people loses Sameish even if the third comes back.
 
 | Severity | Finding | Result |
 | --- | --- | --- |
-| medium | A guest could end the host's answer in Deep after a minute of talking | five minutes while talking, tested |
+| medium | A guest could end the host's answer in Deep after a minute of talking | five minutes once the host has chosen to answer, tested |
 | medium | A guest could skip the host at once if the host's phone dropped | not allowed, a new host takes over after 10 seconds, tested |
 | medium | With two players, a guest alone could use up the tries in Crack It | needs more than half the group, tested |
 | medium | One tap on Remove could end a two-player night | a second tap to confirm, and no button with two people |
@@ -218,4 +218,6 @@ A fresh reviewer on the round 2 fixes alone. **Critical: none. High: none. Mediu
 | low | Keyboard focus was lost after Remove | moves to the game's name |
 | low | "A and B and C" on the saved picture, and wrong timing in the vote's wording | fixed |
 
-The random nights now also check that guests never rush the host.
+The random nights now also check that guests never rush the host, but that comes up only about nine times in 1,200 nights, and checking without everyone in Crack It never does. The unit tests are what cover those two rules.
+
+After this round, a last look also closed the same gap while friends are still guessing in Deep, and added a browser test for removing someone between games.

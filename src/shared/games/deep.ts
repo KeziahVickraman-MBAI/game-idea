@@ -156,7 +156,8 @@ function intent(s: RoomState, me: Player, i: Intent, ctx: Context): RoomError | 
         // If it is the host everyone is waiting for, anyone can say so. A host whose phone drops is replaced soon enough.
         if (spotlight(d) !== s.hostId) return 'notHost';
         if (!byId(s, s.hostId)?.connected) return 'invalid';
-        if (TALKING.includes(s.phase) && ctx.now < s.startedAt + ctx.durations.slowTalk) return 'invalid';
+        // Once they have chosen to answer, they may be talking, or waiting for a slow guess.
+        if (s.phase !== 'deepAsk' && ctx.now < s.startedAt + ctx.durations.slowTalk) return 'invalid';
       }
       if (s.phase === 'deepVote' || s.phase === 'deepLevel') return 'wrongPhase';
       if (byId(s, spotlight(d))?.connected && ctx.now < s.startedAt + ctx.durations.slowDeep) return 'invalid';

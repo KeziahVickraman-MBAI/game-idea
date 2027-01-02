@@ -199,14 +199,14 @@ export const charades: GameModule = {
   left(s, p, ctx) {
     const c = s.charades!;
     const performing = performerOf(c) === p.id && s.phase !== 'turnOver';
-    if (performing && s.phase === 'acting') return endTurn(s, c, ctx);
-    c.order = c.order.filter((id) => id !== p.id);
+    if (performing && s.phase === 'acting') endTurn(s, c, ctx);
+    else c.order = c.order.filter((id) => id !== p.id);
     // Someone who never had a turn isn't on a side any more. Someone who did still counts for theirs.
     if (c.sides && !c.done.some((t) => t.player === p.id)) c.sides = [c.sides[0].filter((id) => id !== p.id), c.sides[1].filter((id) => id !== p.id)];
     // A side with nobody left can't play, so the rest carry on together.
     const here = (id: string) => id !== p.id && byId(s, id)?.left === false;
     if (c.sides && c.order.length && c.sides.some((side) => !side.some(here))) Object.assign(c, { sides: null, teams: false });
-    if (performing) nextTurn(s, c, ctx);
+    if (performing && s.phase !== 'turnOver') nextTurn(s, c, ctx);
   },
   played: (s, id) => s.charades?.done.some((t) => t.player === id) ?? false,
   view,

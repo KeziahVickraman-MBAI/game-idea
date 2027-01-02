@@ -253,9 +253,12 @@ describe('deep when people come and go', () => {
     const s = new Deep(3);
     while (s.speaker !== 'p0') s.turn();
     s.choose('answer');
+    const skip = () => s.do('p1', { type: 'deep.skip', step: s.step });
+    expect(s.phase).toBe('deepGuess');
+    s.wait(120_000);
+    expect(skip(), 'a slow guess is not the host’s fault').toBe('invalid');
     s.guessAll();
     expect(s.phase).toBe('deepTalk');
-    const skip = () => s.do('p1', { type: 'deep.skip', step: s.step });
     s.wait(120_000);
     expect(skip()).toBe('invalid');
     s.drop('p0');

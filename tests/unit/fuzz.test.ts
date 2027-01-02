@@ -110,8 +110,8 @@ function run(seed: number, size: number) {
         if (!e && HOSTONLY.includes(i.type) && was !== p.id && !hostAwaited) fail('nonhost did ' + i.type);
         // ... and then only after a wait, while the host's phone is still on.
         if (!e && (hostAwaited || (i.type === 'charades.skip' && before.charades!.order[0] === was)) && was !== p.id) {
-          const talking = ['deepTalk', 'deepShow'].includes(before.phase);
-          if (!before.players.find((q) => q.id === was)!.connected || s.now < before.startedAt + (talking ? 300_000 : i.type === 'deep.skip' ? 60_000 : 15_000)) fail('guest rushed the host: ' + i.type);
+          cov['guest moved on'] = (cov['guest moved on'] ?? 0) + 1;
+          if (!before.players.find((q) => q.id === was)!.connected || s.now < before.startedAt + (i.type === 'charades.skip' ? 15_000 : before.phase === 'deepAsk' ? 60_000 : 300_000)) fail('guest rushed the host: ' + i.type);
         }
         if (!e && i.type === 'crack.check' && was !== p.id && (before.crack!.ready.includes(was!) || before.crack!.ready.length * 2 <= before.players.filter((q) => !q.left).length)) fail('guests checked without most people');
         if (!e && i.type === 'charades.skip' && ![was, before.charades!.order[0]].includes(p.id) && before.charades!.order[0] !== was) fail('nonhost skipped a turn');
@@ -129,5 +129,6 @@ it.each([2, 3, 5, 8])('survives random nights starting with %i people', (n) => {
   expect(fails).toEqual({});
 }, 900_000);
 it('got everywhere', () => {
+  if (process.env.FUZZ) process.stdout.write(`${JSON.stringify(cov)}\n`);
   for (const phase of ['bridge', 'bonus', 'bonusReveal', 'recap', 'acting', 'cracking', 'deepShow', 'deepVote', 'guessing']) expect(cov[phase], phase).toBeGreaterThan(0);
 });

@@ -50,6 +50,27 @@ test('the home page leads with a night, then one game, then the daily', async ({
   await expect(page.locator('.picked h2')).toHaveText('Crack It');
 });
 
+test('between games the host can take someone who went home off the list', async ({ browser }) => {
+  const seats = await openNight(browser, 4);
+  const [host, guest, , gone] = seats as [Seat, Seat, Seat, Seat];
+  for (const pick of ['Close friends', 'Loud', '30 min']) await host.page.getByText(pick, { exact: true }).click();
+  await button(host, 'Start the night').click();
+  await expect(button(host, 'Call it a night')).toBeVisible();
+  const title = await host.page.locator('h1').textContent();
+  await gone.context.close();
+  await expect(host.page.getByText(`${gone.name} is away. Gone home?`)).toBeVisible();
+  await check([host, guest], 'someone away on the bridge');
+  await expect(guest.page.getByText('Gone home?')).toHaveCount(0);
+  await button(host, `Remove ${gone.name}`).click();
+  await expect(button(host, `Yes, remove ${gone.name}`)).toBeFocused();
+  await check([host], 'asked to be sure');
+  await button(host, `Yes, remove ${gone.name}`).click();
+  await expect(host.page.getByText('Gone home?')).toHaveCount(0);
+  await expect(host.page.locator('h1')).toHaveText(title!);
+  await expect(host.page.locator('h1')).toBeFocused();
+  await closeAll(seats);
+});
+
 test('a whole night, from three questions to the last card @webkit', async ({ browser }) => {
   test.setTimeout(150_000);
   const seats = await openNight(browser, 3);
