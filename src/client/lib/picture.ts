@@ -55,7 +55,11 @@ export async function recapImage(view: RoomView): Promise<Blob | null> {
     c.translate(x + i * (size + 12), y);
     c.scale(size / 100, size / 100);
     c.fillStyle = SEAT_COLOURS[seat % 8]!;
-    c.fill(new Path2D(SHAPES[seat % 8]));
+    const body = new Path2D(SHAPES[seat % 8]);
+    c.strokeStyle = '#fff';
+    c.lineWidth = 4;
+    c.fill(body);
+    c.stroke(body);
     c.fillStyle = INK;
     for (const eye of [36, 64]) { c.beginPath(); c.arc(eye, 46, 5.5, 0, 7); c.fill(); }
     c.strokeStyle = INK;

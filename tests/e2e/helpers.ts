@@ -137,7 +137,7 @@ export async function fits(page: Page, where: string): Promise<void> {
       if (r.right > root.clientWidth + 1 || r.left < -1) out.push(`off screen ${el.textContent}`);
       if (el.matches('input') && parseFloat(getComputedStyle(el).fontSize) < 16) out.push('small input text');
     }
-    for (const el of document.querySelectorAll<HTMLElement>('.group-label, .slip span, .face b, .quote, .who, .person-name, .crowd-name, .guess-text, h1')) {
+    for (const el of document.querySelectorAll<HTMLElement>('.group-label, .slip span, .face b, .quote, .who, .person-name, .crowd-name, .guess-text, .slot-name, h1')) {
       if (!el.closest('.sr-only') && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') out.push(`clipped ${el.className} ${el.textContent}`);
     }
     return out;
