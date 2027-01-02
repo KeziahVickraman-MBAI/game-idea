@@ -100,7 +100,7 @@ function KeepBox({ value, onInput }: { value: string; onInput: (text: string) =>
   return (
     <form class="keep" onSubmit={(e) => { e.preventDefault(); box.current?.blur(); }}>
       <label for="keep">A few words to bring back later</label>
-      <input id="keep" ref={box} value={value} maxLength={60} autocomplete="off" enterkeyhint="done" aria-describedby="keep-how" onInput={(e) => onInput(e.currentTarget.value)} />
+      <input id="keep" ref={box} value={value} maxLength={40} autocomplete="off" enterkeyhint="done" aria-describedby="keep-how" onInput={(e) => onInput(e.currentTarget.value)} />
       <p class="keep-how" id="keep-how">Everyone will see these words in a bonus question, and guess who said them. You can take them back any time before that.</p>
       <button type="button" class="link plain" onClick={() => { onInput(''); setOpen(false); }}>Don’t keep anything</button>
     </form>

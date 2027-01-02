@@ -105,6 +105,13 @@ test('a whole night, from three questions to the last card @webkit', async ({ br
   await shoot(speaker, '2-keep'); await check([speaker, ...others], 'keep');
   for (const s of others) { await expect(button(s, 'Use this later')).toHaveCount(0); await expect(s.page.locator('body')).not.toContainText('later'); }
   await button(speaker, 'I’m done').click();
+  // They can change their mind in the middle of anything, and only they see how.
+  await button(speaker, 'Words you kept').click();
+  await expect(speaker.page.getByRole('dialog').getByText('“a shed in Wales”')).toBeVisible();
+  await clean(speaker.page, 'kept words');
+  await button(speaker, 'Close').click();
+  await expect(speaker.page.getByRole('dialog')).toHaveCount(0);
+  for (const s of others) await expect(button(s, 'Words you kept')).toHaveCount(0);
   for (let i = 0; i < 2; i++) await button(await spotlight(), 'Pass').click();
   // However many rounds this night gives Deep, the host can end it.
   await button(host, 'Leave the room').click();

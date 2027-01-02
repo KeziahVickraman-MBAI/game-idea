@@ -28,6 +28,10 @@ export interface Night {
   mood: Mood | null;
   minutes: NightLength | null;
   lineup: Slot[];
+  /** What was really played, for the recap. Skipped games are not on it. */
+  played: GameId[];
+  /** Bonus questions since the last game. */
+  asked: number;
   /** The host has changed the line-up, so it is theirs now. */
   edited: boolean;
   /** Which game is on, or next. */
@@ -46,7 +50,7 @@ export interface Bonus {
   picks: Record<string, string>;
 }
 
-export const noNight = (on: boolean): Night => ({ on, mood: null, minutes: null, lineup: [], edited: false, at: 0, leader: null, highlights: [], facts: [] });
+export const noNight = (on: boolean): Night => ({ on, mood: null, minutes: null, lineup: [], played: [], asked: 0, edited: false, at: 0, leader: null, highlights: [], facts: [] });
 /** The night is under way: past the lobby and not yet over. */
 export const nightRunning = (s: RoomState): boolean => nightOn(s) && s.phase !== 'lobby' && s.phase !== 'recap';
 
@@ -88,6 +92,8 @@ export function buildLineup(group: GroupId, mood: Mood, minutes: NightLength, pl
   let first: GameId = can(shape.warm) ? shape.warm : peak[0] ?? 'crackit';
   // A big group and a short night: open with whatever is quickest.
   if (cost([{ game: first }, deep]) > room) first = quickest([first, ...peak, ...adds]) ?? first;
+  // Still too long, so a game this group is not usually given, if the mood allows it.
+  if (!adds.length && cost([{ game: first }, deep]) > minutes * 1.25) first = quickest((['sameish', 'crackit', 'charades'] as const).filter(can)) ?? first;
   const games: GameId[] = [first];
   const fits = (g: GameId) => cost([...games.map((game) => ({ game })), { game: g }, deep]) <= room;
   const add = (g: GameId) => { if (games.at(-1) !== g && fits(g)) games.push(g); };
@@ -172,6 +178,8 @@ export function remember(s: RoomState): void {
   const n = s.night;
   if (!n?.on) return;
   const faces = (ids: readonly string[]) => ids.flatMap((id) => { const p = byId(s, id); return p ? [{ name: p.name, seat: p.seat }] : []; });
+  n.played.push(gameOf(s));
+  n.asked = 0;
   for (const h of moduleOf(s).highlights?.(s) ?? []) {
     const fresh = { title: h.title, text: h.text, who: faces(h.who) };
     const old = n.highlights.findIndex((x) => x.title === h.title);
@@ -182,7 +190,10 @@ export function remember(s: RoomState): void {
   for (const f of moduleOf(s).facts?.(s) ?? []) n.facts.push({ ...f, from: n.at });
 }
 
-/** After a game, and after each bonus question. At the very end, several may follow each other. */
+/** One between games. After the last, one more, since there are no games left to put it between. */
+const MOST = { between: 1, closing: 2 };
+
+/** After a game, and after each bonus question, answered or skipped. */
 export function onward(s: RoomState, ctx: Context): void {
   const n = s.night!;
   const from = s.phase;
@@ -190,14 +201,17 @@ export function onward(s: RoomState, ctx: Context): void {
     n.at++;
     clearGames(s);
   }
+  // Used once, and then it is gone, even if the host skipped it.
+  if (s.bonus?.note !== undefined) s.notes = s.notes?.filter((x) => x.id !== s.bonus!.note);
   delete s.bonus;
-  const last = n.at >= n.lineup.length;
-  if ((from === 'final' || last) && nextBonus(s, ctx)) return enter(s, 'bonus', ctx.durations.bonus, ctx);
+  const most = n.at >= n.lineup.length ? MOST.closing : MOST.between;
+  if (n.asked < most && nextBonus(s, ctx)) return enter(s, 'bonus', ctx.durations.bonus, ctx);
   toBridge(s, ctx);
 }
 
 function nextBonus(s: RoomState, ctx: Context): boolean {
   const n = s.night!;
+  n.asked++;
   const here = seated(s).map((p) => p.id);
   if (here.length < ENOUGH) return false;
   const note = (s.notes ?? []).find((x) => here.includes(x.by));
@@ -313,6 +327,6 @@ export function nightView(s: RoomState, me: string): Pick<RoomView, 'night' | 'n
       ...(over ? { answer: [b.answer], picks: seated(s).flatMap((p) => (b.picks[p.id] === undefined ? [] : [{ by: p.id, pick: b.picks[p.id]! }])) } : {}),
     };
   }
-  if (s.phase === 'recap') out.recap = { items: n.highlights.map(({ title, text, who }) => ({ title, text, who })), games: n.lineup.slice(0, n.at).map((x) => x.game) };
+  if (s.phase === 'recap') out.recap = { items: n.highlights.map(({ title, text, who }) => ({ title, text, who })), games: n.played };
   return out;
 }

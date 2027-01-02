@@ -157,7 +157,7 @@ function intent(s: RoomState, id: string, i: Intent, ctx: Context, metrics: stri
       if (inGame(s) || (nightOn(s) && s.phase !== 'lobby' && s.phase !== 'bridge')) return 'wrongPhase';
       if (nightOn(s) && s.phase === 'lobby') {
         if (online(s).length < 2 || !s.night!.lineup.length) return 'needPlayers';
-        Object.assign(s.night!, { at: 0, leader: id, highlights: [], facts: [] });
+        Object.assign(s.night!, { at: 0, leader: id, played: [], asked: 0, highlights: [], facts: [] });
         metrics.push('nights_started');
         toBridge(s, ctx);
         return;
@@ -175,7 +175,7 @@ function intent(s: RoomState, id: string, i: Intent, ctx: Context, metrics: stri
     case 'night.next':
       if (!host) return 'notHost';
       if (i.step !== s.step) return 'stale';
-      if (!nightOn(s) || (s.phase !== 'final' && s.phase !== 'bonusReveal')) return 'wrongPhase';
+      if (!nightOn(s) || !['final', 'bonus', 'bonusReveal'].includes(s.phase)) return 'wrongPhase';
       onward(s, ctx);
       return;
 
@@ -247,7 +247,7 @@ function toLobby(s: RoomState, ctx: Context) {
   clearGames(s);
   delete s.bonus;
   delete s.notes;
-  if (s.night) s.night = { ...s.night, at: 0, leader: null, highlights: [], facts: [] };
+  if (s.night) s.night = { ...s.night, at: 0, leader: null, played: [], asked: 0, highlights: [], facts: [] };
   enter(s, 'lobby', null, ctx);
 }
 

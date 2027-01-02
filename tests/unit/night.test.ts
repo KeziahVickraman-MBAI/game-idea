@@ -25,8 +25,10 @@ describe('the line-up', () => {
     for (const [g, m, len, n] of every) {
       const l = buildLineup(g, m, len, n);
       const where = `${g} ${m} ${len} ${n}: ${names(l).join()} = ${total(l, n, g)}`;
-      // Two games is as short as a night gets. With eight people that can run past a 15 minute one, and the screen says so.
-      expect(total(l, n, g), where).toBeLessThanOrEqual(len * (l.length === 2 ? 1.5 : 1.25));
+      // A mood has to have its game. Eight loud friends need 22 minutes for Charades and Deep, whatever they asked for.
+      const openers: GameId[] = m === 'loud' ? ['charades'] : m === 'clever' ? ['sameish', 'crackit'] : ['sameish', 'crackit', 'charades'];
+      const shortest = Math.min(...openers.filter((x) => GAMES[x].min <= n).map((x) => total([{ game: x }, { game: 'deep', rounds: 1 }], n, g)));
+      expect(total(l, n, g), where).toBeLessThanOrEqual(Math.max(len * 1.25, shortest));
       expect(total(l, n, g), where).toBeGreaterThanOrEqual(Math.min(len * 0.55, 20));
     }
   });
@@ -237,6 +239,64 @@ describe('callbacks', () => {
     const s = afterTwo();
     s.wait(600_000);
     expect(s.phase).toBe('bridge');
+  });
+});
+
+describe('the end of a full night', () => {
+  /** Five people who match in ever-changing pairs, and guess a word every turn. Plenty to ask about. */
+  const busy = () => {
+    const s = new Night(5);
+    s.lineup('charades', 'sameish', 'charades', 'deep');
+    s.begin();
+    for (let g = 0; g < 4; g++) {
+      s.do(s.host, { type: 'start' });
+      if (s.state.game === 'charades') {
+        for (let t = 0; t < 5; t++) {
+          const { performer } = s.view(s.host).charades!;
+          s.do(performer, { type: 'charades.begin', step: s.step });
+          s.wait(3000);
+          s.do(performer, { type: 'charades.mark', step: s.step, card: s.view(performer).charades!.card!, got: true });
+          s.wait(46_000);
+          s.do(s.host, { type: 'charades.next', step: s.step });
+        }
+      } else if (s.state.game === 'sameish') {
+        for (let r = 0; r < 4; r++) { s.playToReveal((id) => (['p0', 'p1'].includes(id) ? 'tea' : ['p2', 'p3'].includes(id) ? 'rain' : 'own')); s.next(); s.wait(5000); }
+      } else s.quit();
+      expect(s.phase).toBe('final');
+      s.onward();
+      if (g < 3) { let asked = 0; while (s.phase !== 'bridge') { if (s.phase === 'bonus') asked++; s.wait(1000); if (asked > 60) throw new Error('stuck'); } }
+    }
+    return s;
+  };
+  it('asks a couple of questions at most, then stops', () => {
+    const s = busy();
+    let asked = 0;
+    for (let i = 0; s.phase !== 'recap' && i < 40; i++) {
+      if (s.phase === 'bonus') { asked++; for (const p of s.state.players) s.do(p.id, { type: 'bonus.pick', step: s.step, player: 'p0' }); }
+      if (s.phase === 'bonusReveal') s.onward();
+    }
+    expect(s.phase).toBe('recap');
+    expect(asked).toBeGreaterThan(0);
+    expect(asked).toBeLessThanOrEqual(2);
+  });
+  it('lets the host skip a question, without giving the answer away or asking it again', () => {
+    const s = busy();
+    expect(s.phase).toBe('bonus');
+    const { question } = s.view('p0').bonus!;
+    expect(s.do('p1', { type: 'night.next', step: s.step })).toBe('notHost');
+    s.onward();
+    expect(s.phase).not.toBe('bonusReveal');
+    expect(s.view('p0').bonus?.question).not.toBe(question);
+  });
+  it('names only the games that were played', () => {
+    const s = new Night(3);
+    s.lineup('charades', 'crackit', 'deep');
+    s.begin();
+    s.do('p0', { type: 'night.skip', step: s.step });
+    s.do('p0', { type: 'start' });
+    s.quit();
+    s.do('p0', { type: 'night.end', step: s.step });
+    expect(s.view('p0').recap!.games).toEqual(['crackit']);
   });
 });
 

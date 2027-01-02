@@ -374,6 +374,11 @@ label { font-weight: 800; }
 .my-notes ul { list-style: none; padding: 0; display: grid; gap: 8px; }
 .my-notes li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 18px; background: var(--paper); color: var(--ink); font-weight: 700; }
 .my-notes li span { min-width: 0; }
+.kept { width: min(420px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 28px; background: #efe9fb; color: var(--ink); }
+.kept[open] { display: grid; gap: 16px; }
+.kept::backdrop { background: rgb(26 16 54 / 0.72); }
+.kept .button.second { background: var(--ink); color: var(--paper); }
+.kept .how { text-align: left; }
 .keep-how { font-weight: 600; font-size: 0.9375rem; }
 [data-keyboard] .keep .link { display: none; }
 .award.tone-0 { background: var(--sun); } .award.tone-1 { background: var(--mint); } .award.tone-2 { background: #d5c4ff; }

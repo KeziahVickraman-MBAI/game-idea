@@ -26,7 +26,7 @@ const vars = {
 if (!dev) {
   vars.TEST_HOOKS = '1';
   if (!has('--real-time')) {
-    vars.TEST_DURATIONS = JSON.stringify({ modeCard: 700, scores: 900, handover: 2000, blink: 1500, countdown: 500, acting: 7000, copyClues: 3000, deepLevel: 1200 });
+    vars.TEST_DURATIONS = JSON.stringify({ modeCard: 700, scores: 900, handover: 2000, blink: 1500, countdown: 500, acting: 7000, copyClues: 3000, deepLevel: 1200, bonusReveal: 6000 });
   }
   if (process.env.SOCKET_LIFE) vars.TEST_SOCKET_LIFE = process.env.SOCKET_LIFE;
 }

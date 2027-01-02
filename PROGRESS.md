@@ -11,6 +11,17 @@
 | M7 AdSense (off) | done: switch, slots, nonce policy, ads.txt, browser tests |
 | Audit rounds | three rounds done; round 3 found no critical or high issues |
 
+Universe (UNIVERSE.md), on the `universe` branch:
+
+| Milestone | State |
+| --- | --- |
+| U1 Shell, fixes | done: Sameish is a module, no old test changed |
+| U2 Charades | done |
+| U3 Crack It | done: 21,000 generated puzzles proven fair |
+| U4 Deep | done |
+| U5 The night | done: line-up, bridges, bonus questions, recap, home page |
+| U6 Audit, content for review | in progress |
+
 ## Log
 - M1: wrote tests first, then `matching.ts` and `scoring.ts`.
 - M2: reducer and view tests first, then Durable Object shell, Worker routes, all party screens with plain styling.

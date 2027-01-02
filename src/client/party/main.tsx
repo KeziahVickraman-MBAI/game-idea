@@ -13,7 +13,7 @@ import { Acting, CharadesFinal, Countdown, Ready, TurnOver } from './charades';
 import { Cracked, CrackFinal, Cracking, PuzzleCard } from './crackit';
 import { Ask, DeepFinal, DeepGuess, LevelCard, ShowGuesses, Talk, Vote } from './deep';
 import { Final, Join, Lobby, Paused, Scores } from './screens';
-import { BonusAsk, BonusReveal, Bridge, Recap } from './night';
+import { BonusAsk, BonusReveal, Bridge, KeptButton, Recap } from './night';
 import { useAwake } from './shell';
 import { guestHistory, useRoom } from './socket';
 import { MuteButton, Title, TopBar, type Screen } from './ui';
@@ -76,7 +76,7 @@ function App({ code }: { code: string }) {
   return (
     <>
       {banner}
-      <TopBar {...screen} />
+      <TopBar {...screen}><KeptButton {...screen} /></TopBar>
       {Now && <Now key={key} {...screen} />}
       {view.paused && <Paused {...screen} />}
     </>

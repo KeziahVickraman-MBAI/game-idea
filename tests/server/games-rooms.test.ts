@@ -4,7 +4,7 @@ import { SOCKET_LIFE } from '../../src/server/rooms';
 import { Phone, serve, type Running } from './harness';
 
 // The new games, with phones in one room on two servers that share only Redis.
-const QUICK = { TEST_HOOKS: '1', TEST_DURATIONS: JSON.stringify({ modeCard: 150, countdown: 100, acting: 1200, turnOver: 400, handover: 1000, blink: 300 }) };
+const QUICK = { TEST_HOOKS: '1', TEST_DURATIONS: JSON.stringify({ modeCard: 150, countdown: 100, acting: 1200, turnOver: 400, handover: 1000, blink: 300, bonus: 700, bonusReveal: 300 }) };
 const a = await serve(QUICK);
 const b = await serve(QUICK);
 
@@ -76,4 +76,37 @@ it('has no stretch where a phone is busy for longer than a connection swap can w
   const d = DURATIONS;
   const longest = Math.max(d.guess + d.late, d.bluffAnswer + d.late, d.countdown + d.acting + d.late);
   expect(SOCKET_LIFE.hard - SOCKET_LIFE.easy).toBeGreaterThan(longest + 5000);
+});
+
+describe('a night on two servers', () => {
+  it('moves on from a bonus question by itself when phones sleep, and keeps the words to one phone', async () => {
+    const code = freshCode();
+    expect(await a.env.ROOMS.create(code, { night: true })).toBe(true);
+    const phones: Phone[] = [];
+    for (const [i, server] of [a, b, a].entries()) phones.push(await Phone.join(server, code, `P${i}`));
+    const host = phones[0]!;
+    host.send({ type: 'set', group: 'close', mood: 'loud', minutes: 30 });
+    await all(phones, (p) => p.view!.night!.lineup.length > 0);
+    host.send({ type: 'lineup', slots: ['deep', 'charades'] });
+    host.send({ type: 'start' });
+    await all(phones, (p) => p.view!.phase === 'bridge');
+    host.send({ type: 'start' });
+    await all(phones, (p) => p.view!.phase === 'deepAsk');
+    const speaker = phones.find((p) => p.view!.deep!.card !== undefined)!;
+    speaker.send({ type: 'deep.answer', step: speaker.view!.step, card: speaker.view!.deep!.card! });
+    await all(phones, (p) => p.view!.phase === 'deepGuess');
+    speaker.send({ type: 'deep.talk', step: speaker.view!.step });
+    await all(phones, (p) => p.view!.phase === 'deepTalk');
+    speaker.send({ type: 'deep.done', step: speaker.view!.step, keep: 'zqshed' });
+    await speaker.until(() => speaker.view!.notes.length === 1, 4000);
+    host.send({ type: 'stop' });
+    await all(phones, (p) => p.view!.phase === 'final');
+    for (const p of phones) expect(JSON.stringify(p.view).includes('zqshed'), 'only on its own phone').toBe(p === speaker);
+    host.send({ type: 'night.next', step: host.view!.step });
+    await all(phones, (p) => p.view!.phase === 'bonus');
+    phones.find((p) => p !== host)!.ws.close();
+    // Nobody picks. Its time runs out, the answer shows, and then the bridge waits for the host.
+    await host.until(() => host.view!.phase === 'bridge', 6000);
+    expect(JSON.stringify(await state(code))).not.toContain('zqshed');
+  });
 });

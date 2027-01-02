@@ -41,7 +41,7 @@ function progressOf(v: RoomView): { what: string; index: number; total: number }
   return null;
 }
 
-export function TopBar({ view, net }: Screen) {
+export function TopBar({ view, net, children }: Screen & { children?: ComponentChildren }) {
   const at = progressOf(view);
   const playing = !['lobby', 'final', 'bridge', 'bonus', 'bonusReveal', 'recap'].includes(view.phase);
   const [asking, setAsking] = useState<boolean | null>(null);
@@ -58,6 +58,7 @@ export function TopBar({ view, net }: Screen) {
         </p>
       )}
       <div class="topbar-end">
+        {children}
         <MuteButton />
         {asking ? (
           <span class="leave-ask">

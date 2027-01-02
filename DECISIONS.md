@@ -90,3 +90,15 @@ Made unattended. Newest at the bottom. Each one is cheap to reverse unless marke
 | 84 | If someone new joins above level 1, the group goes back to level 1. The screen says that someone new is here. | They never agreed to go deeper. |
 | 85 | With two players, a "yes" that leads to "Staying here" tells that person how the other voted. Accepted. | It can't be hidden with two people. |
 | 86 | A forgotten room that holds private words typed in Deep is deleted 2 hours after the last tap, not 24. | If everyone just walks away, nothing else would delete them. |
+| 87 | The line-up is worked out from how long each game usually takes with that many people, and is redone as people join until the host changes it. | Deep with eight people takes far longer than with three. The screen says "About 33 minutes", never an exact number. |
+| 88 | A mood always gets its game, even if that runs over. Eight loud friends who ask for 15 minutes are told "About 22 minutes". The test for night lengths allows only that. | Loud without Charades isn't loud. It happens only with big groups and 15 minutes. |
+| 89 | Games a group isn't usually given fill a long night that would otherwise be half empty, and make up "Surprise us". | Two people can't play Sameish, so 45 minutes would have been 11. |
+| 90 | Whoever set up the night gets the host's controls back when their phone wakes. In a single game the new host keeps them, as before. | Phones sleep during a long night. |
+| 91 | One bonus question between games and at most two at the very end. 30 seconds to pick, then the answer for 12. The host can skip. No points. | Without a limit, one test night ended with 12 in a row. |
+| 92 | A bonus question never asks about the game that just ended, unless it uses words somebody kept in Deep. | That would be a memory test, not a callback. |
+| 93 | Everyone is asked about kept words, including whoever said them. Kept words need three people. | If one person weren't asked, that would be the answer. With two, there's nothing to guess. |
+| 94 | Kept words are deleted once asked or skipped, when taken back, when the speaker leaves, at the recap, and 2 hours after everyone walks away. A bookmark button, only on the speaker's phone, takes them back at any time. | The spec says any time, and that they go when the night ends. |
+| 95 | Nights are counted apart from single games, and a Sameish game inside a night doesn't count towards "groups that play again". | That number judges whether people choose Sameish again. In a night they didn't choose. |
+| 96 | If the host stops Charades mid-turn, the turn counts only if a word was guessed. | One good guess shouldn't vanish from the recap. |
+| 97 | The site is called Roomful, as UNIVERSE.md says. The daily stays "Sameish daily". | The daily is a game of Sameish, and people have shared it under that name. |
+| 98 | "Save image" draws the card on the phone and uses the share sheet, or downloads it. Nothing is uploaded. | Names stay on the phone. |

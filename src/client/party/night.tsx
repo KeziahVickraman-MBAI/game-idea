@@ -77,6 +77,28 @@ export function NightSetup({ view, net }: Screen) {
   );
 }
 
+/** A small button, only on the phone of someone who kept words, so they can change their mind in any game. */
+export function KeptButton({ view, net }: Screen) {
+  const [open, setOpen] = useState(false);
+  const card = useRef<HTMLDialogElement>(null);
+  const any = view.notes.length > 0;
+  useEffect(() => { if (open && any) card.current?.showModal(); else setOpen(false); }, [open, any]);
+  if (!any) return null;
+  return (
+    <>
+      <button type="button" class="icon-button" aria-label="Words you kept" onClick={() => setOpen(true)}>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-5-7 5V4a1 1 0 0 1 1-1z" /></svg>
+      </button>
+      {open && (
+        <dialog class="kept" ref={card} aria-label="Words you kept" onClose={() => setOpen(false)}>
+          <MyNotes view={view} net={net} />
+          <button type="button" class="button second" onClick={() => card.current?.close()}>Close</button>
+        </dialog>
+      )}
+    </>
+  );
+}
+
 /** Words you kept in Deep. Only ever on your own phone. */
 export function MyNotes({ view, net }: Screen) {
   if (!view.notes.length) return null;
@@ -106,7 +128,6 @@ export function Bridge({ view, net }: Screen) {
         <p class="lede">{info.line}</p>
       </div>
       {host && view.game === 'charades' && <div class="picked"><Options view={view} net={net} game={view.game} /></div>}
-      <MyNotes view={view} net={net} />
       <footer class="actions">
         {host ? (
           <>
@@ -141,7 +162,10 @@ export function BonusAsk({ view, net }: Screen) {
       {b.yours && view.notes[0] && (
         <div class="notice yours"><p>This one’s yours. Pick anyone, so nobody can tell.</p><button type="button" class="small-button" onClick={() => net.send({ type: 'note.forget', note: view.notes[0]!.id })}>Take it back</button></div>
       )}
-      <footer class="actions"><LockedIn view={view} ids={here} done={b.picked} word="picked" /></footer>
+      <footer class="actions">
+        <LockedIn view={view} ids={here} done={b.picked} word="picked" />
+        {isHost(view) && <button type="button" class="button quiet" onClick={() => net.send({ type: 'night.next', step: view.step })}>Skip this question</button>}
+      </footer>
     </main>
   );
 }
