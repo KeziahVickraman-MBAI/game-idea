@@ -145,6 +145,36 @@ describe('one room on two servers', () => {
   }, 10_000);
 });
 
+describe('when Redis stumbles', () => {
+  it('brings back a player another server wrongly gave up on', async () => {
+    const { code, phones } = await split([a, b, a]);
+    const rec = (await a.store.load(code))!;
+    Object.assign(rec.state.players[0]!, { connected: false, disconnectedAt: Date.now() });
+    expect(await b.store.save(code, rec.v, { ...rec, v: rec.v + 1 }, Date.now() + 60_000)).toBe(true);
+    await phones[1]!.until(() => !phones[1]!.view!.players[0]!.connected);
+    await phones[1]!.until(() => phones[1]!.view!.players[0]!.connected, 7000);
+  }, 10_000);
+  it('tells phones to try again, not that the room is gone, when it cannot be read', async () => {
+    const { code, phones } = await split([a]);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(b.store, 'load').mockRejectedValueOnce(new Error('timeout'));
+    const early = await Phone.open(b, code);
+    await early.until(() => early.closed !== null);
+    expect(early.closed).toBe(1013);
+    log.mockRestore();
+    const retry = await Phone.back(b, code, phones[0]!.token);
+    await retry.until(() => retry.view !== undefined);
+  });
+  it('seats a player once when the reply to a save is lost', async () => {
+    const { code } = await split([a]);
+    const real = a.store.save.bind(a.store);
+    vi.spyOn(a.store, 'save').mockImplementationOnce(async (...args) => { await real(...args); return false; });
+    const late = await Phone.join(a, code, 'Late');
+    expect(late.token).not.toBeNull();
+    expect((await state(code)).players).toHaveLength(2);
+  });
+});
+
 describe('the time limit on connections', () => {
   it('asks phones to swap well before the host cuts them, while nobody is typing', async () => {
     const limit = (JSON.parse(readFileSync('vercel.json', 'utf8')) as { functions: Record<string, { maxDuration: number }> }).functions['api/server.js']!.maxDuration * 1000;

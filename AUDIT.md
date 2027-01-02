@@ -132,4 +132,16 @@ Checked: `vercel build` runs without an account. The function it produced was st
 
 Load: 50 rooms of 5 players, all finished with the same ranking on every phone. Median 2 ms, worst 61 ms, on this Mac with shortened timers.
 
+A read-only reviewer then read the new code: no critical, two high, three medium, two low. All seven are fixed.
+
+- **High.** The deploy steps would have built the old version, because the new one was not on `main` yet. Merged.
+- **High.** After one slow Redis reply, a player could show as away for minutes while still connected.
+- **Medium.** A tap made while the phone was changing connections could be lost, and the taps after it too.
+- **Medium.** A new connection that never answered could leave a phone on the "Open in another tab" screen.
+- **Medium.** A Redis error while opening a room told the phone the room was gone.
+- **Low.** A save whose reply got lost could seat one player twice.
+- **Low.** The steps connected test builds to the live data.
+
+Each code fix has a test. Nobody but me has read the fixes.
+
 Not checked: Vercel's real network, and Upstash's and Turso's real services.

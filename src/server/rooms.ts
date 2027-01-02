@@ -93,9 +93,14 @@ class LiveRoom {
   private checked = 0;
   private retryAt = 0;
   private stopped = false;
+  /** The shared record could not be read. That is not the same as there being no room. */
+  private unread = false;
 
   constructor(private readonly code: string, private readonly o: RoomOptions, private readonly onEmpty: () => void) {
-    this.queue = this.begin().catch((e: unknown) => this.failed('room load failed', e));
+    this.queue = this.begin().catch((e: unknown) => {
+      this.unread = this.rec === null;
+      this.failed('room load failed', e);
+    });
   }
 
   private async begin(): Promise<void> {
@@ -142,8 +147,14 @@ class LiveRoom {
       this.run(async () => this.release());
     });
     this.run(async () => {
-      if (!this.alive() && ws.readyState === ws.OPEN) ws.close(CLOSE.gone, 'gone');
+      if (!this.alive() && ws.readyState === ws.OPEN) this.turnAway(ws);
     });
+  }
+
+  /** Phones give up on a room that is gone, and try again at one we failed to read. */
+  private turnAway(ws: WebSocket): void {
+    if (this.unread) ws.close(1013, 'try again');
+    else ws.close(CLOSE.gone, 'gone');
   }
 
   shutdown(): void {
@@ -165,7 +176,7 @@ class LiveRoom {
 
   private async hear(ws: WebSocket, c: Connection, raw: string | null): Promise<void> {
     if (ws.readyState !== ws.OPEN) return;
-    if (!this.alive()) return ws.close(CLOSE.gone, 'gone');
+    if (!this.alive()) return this.turnAway(ws);
     const msg = raw === null ? null : parseMessage(raw);
     if (!msg) return this.send(ws, { type: 'error', error: 'invalid' });
 
@@ -218,14 +229,17 @@ class LiveRoom {
       if (!result.changed) return;
       const seats = next.seat ? { ...rec.seats, [next.seat.playerId]: { id: next.seat.id, at: now } } : { ...rec.seats };
       for (const id of Object.keys(seats)) if (!result.state.players.some((p) => p.id === id && !p.left)) delete seats[id];
-      const saved: RoomRecord = { v: rec.v + 1, state: result.state, seats };
-      if (await this.o.store.save(this.code, rec.v, saved, endOfLife(saved.state, this.o.durations))) {
+      const saved: RoomRecord = { v: rec.v + 1, by: randomId(6), state: result.state, seats };
+      const won = await this.o.store.save(this.code, rec.v, saved, endOfLife(saved.state, this.o.durations));
+      if (!won) await this.refresh();
+      // A save whose reply got lost is sent again, and then looks refused. It was still ours.
+      if (won || this.rec?.by === saved.by) {
         next.accepted?.();
-        this.adopt(saved);
+        if (won) this.adopt(saved);
+        else this.show(saved);
         if (result.metrics.length) this.o.count(result.metrics);
         return;
       }
-      await this.refresh();
       // Someone else is busy here too. A short, uneven wait lets one of us through.
       if (i > 2) await new Promise((r) => setTimeout(r, Math.random() * 20));
     }
@@ -247,13 +261,17 @@ class LiveRoom {
   private adopt(rec: RoomRecord): boolean {
     if (this.rec && rec.v <= this.rec.v) return false;
     this.rec = rec;
+    this.show(rec);
+    return true;
+  }
+
+  private show(rec: RoomRecord): void {
     for (const [ws, c] of this.openSockets()) {
       if (!c.playerId) continue;
       if (!rec.state.players.some((p) => p.id === c.playerId && !p.left)) this.unseat(ws, c, CLOSE.kicked, 'removed');
       else if (rec.seats[c.playerId]?.id !== c.id) this.unseat(ws, c, CLOSE.replaced, 'replaced');
       else this.send(ws, { type: 'view', view: viewFor(rec.state, c.playerId, Date.now()) });
     }
-    return true;
   }
 
   private async disconnect(playerId: string, connection: string, at?: number): Promise<void> {
@@ -302,6 +320,14 @@ class LiveRoom {
       if (!seat || heard.has(seat.id)) continue;
       const last = Math.max(seat.at, shared.heard.get(seat.id) ?? 0);
       if (now - last >= SILENT_ELSEWHERE) await this.disconnect(p.id, seat.id, last);
+    }
+    // Another server may have given up on a phone that we can still hear.
+    for (const [, c] of this.openSockets()) {
+      const { playerId } = c;
+      if (!playerId || !heard.has(c.id)) continue;
+      await this.commit(({ seats, state }) => (
+        seats[playerId]?.id === c.id && state.players.some((p) => p.id === playerId && !p.left && !p.connected)
+          ? { event: { type: 'connect', id: playerId } } : null));
     }
     const seated = new Set(Object.values(this.rec?.seats ?? {}).map((s) => s.id));
     const old = [...shared.heard.keys()].filter((id) => !seated.has(id));
