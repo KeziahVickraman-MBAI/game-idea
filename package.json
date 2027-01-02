@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "load": "node scripts/load.mjs",
+    "review": "node scripts/review.mjs",
     "sql": "node scripts/sql.mjs",
     "metrics": "node scripts/sql.mjs \"SELECT day, name, count FROM metric ORDER BY day DESC, name\"",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run build && npm run test:e2e"
