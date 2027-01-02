@@ -28,11 +28,14 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const url = process.argv[2] ?? process.env.TURSO_DATABASE_URL;
   const missing = [
     ...(url ? [] : ['TURSO_DATABASE_URL (from Turso)']),
-    ...(process.env.VERCEL && !process.env.REDIS_URL ? ['REDIS_URL (from Upstash for Redis)'] : []),
+    ...(process.env.VERCEL && !process.env.REDIS_URL && !process.env.KV_URL ? ['REDIS_URL (from Upstash for Redis)'] : []),
   ];
   if (missing.length) {
     const where = process.env.VERCEL_ENV ?? 'this';
     console.error(`\nThe code built fine, but the ${where} environment is missing: ${missing.join(' and ')}.`);
+    // Names only. The values are secrets.
+    const found = Object.keys(process.env).filter((name) => /REDIS|KV_|TURSO|UPSTASH/.test(name) && !name.startsWith('REDISMS')).sort();
+    console.error(`Storage settings it does have: ${found.join(', ') || 'none'}.`);
     console.error('In your Vercel project, open Storage, add what is missing and connect it to this project for');
     console.error('Production, with no custom prefix. Then redeploy.\n');
     process.exit(1);

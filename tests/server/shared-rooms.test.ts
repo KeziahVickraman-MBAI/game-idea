@@ -3,6 +3,7 @@ import { Redis } from 'ioredis';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { CLOSE } from '../../src/shared/protocol';
 import { createRoom, DURATIONS } from '../../src/shared/room';
+import { connect } from '../../src/server/env';
 import { SOCKET_LIFE } from '../../src/server/rooms';
 import { Phone, redisUrl, serve, testEnv, type Running } from './harness';
 
@@ -217,6 +218,15 @@ describe('the store', () => {
 });
 
 describe('behind Vercel', () => {
+  it('finds Redis under either name Upstash uses, and says what is missing', async () => {
+    const noDb = (() => ({})) as unknown as Parameters<typeof connect>[1];
+    for (const name of ['REDIS_URL', 'KV_URL']) {
+      const { store } = connect({ TURSO_DATABASE_URL: 'https://x', [name]: redisUrl() }, noDb);
+      expect(await store.load('NONE')).toBeNull();
+      store.close();
+    }
+    expect(() => connect({ TURSO_DATABASE_URL: 'https://x' }, noDb)).toThrow('Missing REDIS_URL.');
+  });
   it('uses the public address for links, cookies and limits', async () => {
     const v = await serve({}, { proxied: true });
     const headers = { Host: 'play.example', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '203.0.113.200' };

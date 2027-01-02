@@ -69,9 +69,11 @@ export function createEnv(vars: Vars, DB: Db, store: Store): Env {
 
 /** From the variables that Vercel's Turso and Upstash integrations set. */
 export function connect(from: Source, createClient: CreateClient): { env: Env; store: Store } {
-  const missing = ['TURSO_DATABASE_URL', 'REDIS_URL'].filter((name) => !from[name]);
+  // Upstash gives the same address under both names. Another Redis in the project may have taken the first.
+  const redis = from.REDIS_URL || from.KV_URL;
+  const missing = [...(from.TURSO_DATABASE_URL ? [] : ['TURSO_DATABASE_URL']), ...(redis ? [] : ['REDIS_URL'])];
   if (missing.length) throw new Error(`Missing ${missing.join(' and ')}. Add Turso and Upstash Redis to this project, then redeploy.`);
-  const store = new Store(from.REDIS_URL!);
+  const store = new Store(redis!);
   return { env: createEnv(readVars(from), openDb(createClient, from.TURSO_DATABASE_URL!, from.TURSO_AUTH_TOKEN), store), store };
 }
 
