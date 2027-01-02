@@ -1,83 +1,67 @@
 # Good morning
 
-The game is built, M1 to M7, and runs on this laptop. Nothing is deployed. The big open question is the one only people can answer: is it fun enough that a group asks to play again?
+Roomful is built: four games, and a night that strings them together. It's on the `universe` branch. **Your live site hasn't changed.** It still runs Sameish from `main`.
 
-## Play it now on this laptop
+The open question is one only people can answer: does a night make your friends look at each other instead of their phones?
+
+## Play it now
 
 ```
 cd ~/Desktop/game_idea
+git checkout universe
 npm install
 npm run dev
 ```
 
-Open http://localhost:8787. To look around alone, open a room and press **Play with bots**. Three bots join in, and Bluff is left out until three people are playing. To try the full game alone you need three separate players, and two tabs of one browser count as one. Open the room link in a normal window, a private window and a second browser, such as Safari beside Chrome.
+Open http://localhost:8787 and press **Start a night**. A night needs two people, so open the room link in a private window too. Alone, pick Sameish under **Pick one game** and play three bots.
 
-## Play on your phone over wifi
-
-I have not tested this. Your Mac's firewall blocked the old version, because `workerd` served it. Node serves this one, and Node was already on the firewall's allowed list, so it should work now.
-
-1. Run `npm run dev`. It prints an address for phones, like `http://192.168.1.20:8787`. If macOS asks whether `node` may accept incoming connections, click **Allow**.
-2. On the **laptop**, open that address, not localhost. Otherwise the QR code points at localhost and phones can't follow it.
-3. Start a room and scan the QR code with phones on the same wifi.
-
-If phones still can't connect, the wifi may keep devices apart, which guest and campus networks often do. A phone hotspot usually works. Anyone on that wifi can open the game while it runs, so stop it with Ctrl+C when you finish.
+For phones on the same wifi, open the address it prints, like `http://192.168.1.20:8787`, on the laptop as well, so that the QR code points to the right place. If macOS asks about incoming connections for `node`, click **Allow**. I haven't tested this on your network. Campus wifi often keeps devices apart, and a phone hotspot usually gets round that.
 
 ## What works
 
-- **Party mode:** rooms with code, link and QR, 3 to 8 players (two with Start anyway, or one against three bots), all 7 rounds, reveals with sound and vibration, awards, copy result, play again.
-- **When things go wrong:** refresh, lost signal, host leaving, late joiners, pausing under 3 players, full and missing rooms.
-- **Daily:** 5 prompts, one go per browser, rollover at 00:00 UTC, honest "one of the first 12" under 30 answers, final results, a profile after 10 days.
-- **Pages:** home, how to play, archive, about, contact, privacy, terms, sitemap, robots. They read without JavaScript.
-- **Ads:** built, tested and **off**. No ad script can load in a room or while playing the daily.
+- **A night:** who's here, what's the mood, how long. You get a line-up you can change, then a short break between games with Start, Skip and Call it a night. Bonus questions bring back earlier moments. It ends with a card to copy or save as an image.
+- **Sameish**, as before, and a four-round version inside a night.
+- **Charades:** acting or heads up, teams from four people, optional tilt.
+- **Crack It:** three puzzles where everybody holds different clues. A solver checks that each has one answer and needs everyone.
+- **Deep:** questions you can answer, swap or pass. Friends guess first. Going a level deeper takes a private yes from everyone.
+- **Everything from before:** the daily, the archive, bots, Start anyway, old room links.
 
-`npm run verify` runs every check. AUDIT.md has what the audits found.
+@@CHECKS@@
 
 ## What doesn't, or isn't proven
 
-- **Real phones.** Tests used Chromium and WebKit on this Mac at phone sizes. The on-screen keyboard was only imitated.
-- **Vercel itself.** Vercel's own build tool accepts the project and the function it makes runs here, but nothing has run on their network. The 50-room load test was local too, with shortened timers and limits off.
-- **Real ads.** Google's script was never loaded for real, so its fit with the page's security policy is unproven.
-- **Prompt variety.** Only BUILD.md's prompts are live: 12 Match, 10 Hide, 10 Bluff. A group starts seeing repeats in its fifth game, or its third with 8 players. Daily prompts return every 4 to 5 days.
-- **Archive.** Empty, and it says so. It fills with real days once people play.
-- **The daily can be gamed.** Someone who clears cookies can play again, and five such plays can make an answer public. See decision 45.
+- **Whether it's fun.** Nobody has played it.
+- **Real phones.** I can't test tilting, dragging shapes, the keyboard, saving the card to Photos, or the screen staying awake. Everything also works with buttons.
+- **Too few words.** Only the ones in your spec are live: **10 Charades words** and **5 Deep questions per level**. Charades repeats within one game, so a real playtest needs more. See step 1.
+- **Sameish with 6 or more people** repeats Hide prompts within three games, until you approve the longer lists.
+- **Night lengths are estimates.** I haven't timed real people, and eight people who ask for 15 minutes get about 22.
+- **The new games on Vercel's own network.** They ran here on two servers sharing one Redis.
+- **Real ads.** Still off, and Google's script has never been loaded for real.
 
-## Key decisions
+## What you need to do
 
-The full list is in DECISIONS.md.
+1. **Approve content. Do this before any playtest.** In a terminal run `npm run review`. It shows one draft at a time: **y** puts it in the game, **n** rejects it, **q** stops and saves. Start with `npm run review -- charades`, then `deep`. There are 295 words, 165 questions and 98 Sameish prompts waiting. I wrote them all, so please read them as a stranger would, above all Deep level 3. Afterwards run `npm test` and commit the `content` folder.
+2. **Play a full night with three groups.** This is the gate in your spec. Watch for the moment people stop looking at their phones and look at each other. If a game never causes that, fix it or cut it.
+3. **Try it on a real iPhone and a real Android phone:** typing, tilting in Heads up, dragging in Crack It, and Save image.
+4. **Check the name Roomful.** I haven't looked for clashes. It lives in one file, `src/shared/brand.ts`.
+5. **Put it live when you're happy.** Merge `universe` into `main` and Vercel deploys it. Your database needs no changes. Do it when nobody is mid-game.
+6. **Have someone qualified read the privacy policy and terms.** I added what happens to words typed in Deep.
 
-- **The name is Sameish for now.** "Hive Mind" is already a published party game with the same idea. Someone owns sameish.com, and I did no legal trademark check. The name lives in one file, `src/shared/brand.ts`.
-- **The ad label says "Advertisements"**, because Google's policy doesn't allow the spec's "Advertisement".
-- **The 20 seconds before auto-advance start once the reveal has finished playing**, because eight Bluff answers take longer than that to show.
-- **Archive days stay out of search, and free of ads, until you write a note for them.**
-- **No outside analytics.** The game keeps its own daily counts, with no ids. `npm run metrics` shows them.
+Vercel may email you that builds of the `universe` branch failed. That's expected: test builds have no database on purpose, so they can't touch your live one.
 
-## What you need to do next
+If you haven't yet, set `CRON_SECRET` in Vercel. Without it, the daily clean-up that the privacy page promises never runs. Set `CONTACT_EMAIL` too, or the contact page has no address.
 
-1. **Playtest with 3 groups.** The gate is at least 2 asking for another game unprompted. If they don't, change the game before anything below.
-2. **Try it on a real iPhone and a real Android phone**, above all typing an answer with the keyboard open.
-3. **Review prompts.** Drafts are in `content/review/drafts.json`, with instructions beside them. Also check the aliases in `content/match.json`: I wrote all but two, and they change scores.
-4. **Settle the name**, check trademarks, and buy a domain.
-5. **Deploy to Vercel.** See below.
-6. **Have someone qualified read the privacy policy and terms.**
+## Decisions you may want to change
 
-### Deploy to Vercel
+DECISIONS.md has all of them. The new ones start at 65.
 
-You need a Vercel account connected to GitHub. It adds two services, Upstash and Turso, which both have free plans.
+- At most one bonus question between games and two at the end, with no points.
+- Family and coworker nights never go past level 1 in Deep.
+- If nobody says who's in the room, Deep stays light.
+- A Sameish game inside a night doesn't count in your "groups that play again" number.
+- The daily is still called "Sameish daily".
 
-1. In Vercel, choose **Add New, Project**, import `game-idea` and press Deploy. Leave the build settings alone. **This first deploy fails on purpose**: it says there is no database yet.
-2. In the project, open **Storage**. Add **Upstash for Redis**, then **Turso**, and connect both to the project for **Production only**, or test builds of other branches would use your live data. Leave any custom prefix box empty. Pick the region nearest your players, and the same one for both if you can.
-3. In **Settings, Functions**, set the function region to match. The default is Washington DC, which would feel slow from Asia.
-4. In **Settings, Environment Variables**, check that `REDIS_URL`, `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are there. Then add:
-   - `CRON_SECRET`: a long random string, such as what `openssl rand -hex 32` prints. Without it, the daily clean-up that the privacy page promises never runs.
-   - `SITE_ORIGIN`: like `https://yourdomain.com`, once you have a domain.
-   - `CONTACT_EMAIL`: the contact page has no address until you set it.
-5. In **Deployments**, redeploy the latest one. The build sets up the database by itself.
-6. Check these on the live address. They are what I could not test from here:
-   - The home page opens, and **Start a room** works.
-   - Three phones can join and finish a game. Nobody shows as "Away" without reason.
-   - A room left open for 6 minutes on a visible screen stays connected. Vercel cuts connections at 5 minutes, and the game should switch over unnoticed.
-   - `/daily` can be played and shows results.
-   - In **Settings, Cron Jobs**, run the job once. It should report 204.
+## Reference
 
 **Costs to know about**
 

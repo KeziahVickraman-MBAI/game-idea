@@ -11,7 +11,7 @@ const id = v.pipe(v.string(), v.minLength(1), v.maxLength(24));
 
 const intents = [
   /** `anyway` starts with fewer players than the game is made for. */
-  v.strictObject({ type: v.literal('start'), anyway: v.optional(v.boolean()) }),
+  v.strictObject({ type: v.literal('start'), anyway: v.optional(v.boolean()), step: v.optional(step) }),
   v.strictObject({
     type: v.literal('answer'),
     round,

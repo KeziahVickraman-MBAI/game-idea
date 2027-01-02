@@ -66,7 +66,7 @@ test('a whole night, from three questions to the last card @webkit', async ({ br
   const rows = host.page.locator('.lineup li');
   while ((await rows.count()) > 3) {
     const n = await rows.count();
-    await rows.last().getByRole('combobox').selectOption('out');
+    await rows.last().getByRole('button', { name: /Take out/ }).click();
     await expect(rows).toHaveCount(n - 1);
   }
   for (const [i, game] of (['Deep', 'Charades', 'Crack It'] as const).entries()) {
@@ -112,7 +112,11 @@ test('a whole night, from three questions to the last card @webkit', async ({ br
   await button(speaker, 'Close').click();
   await expect(speaker.page.getByRole('dialog')).toHaveCount(0);
   for (const s of others) await expect(button(s, 'Words you kept')).toHaveCount(0);
-  for (let i = 0; i < 2; i++) await button(await spotlight(), 'Pass').click();
+  for (let i = 0; i < 2; i++) {
+    const s = await spotlight();
+    await button(s, 'Pass').click();
+    await expect(button(s, 'Swap')).toHaveCount(0);
+  }
   // However many rounds this night gives Deep, the host can end it.
   await button(host, 'Leave the room').click();
   await button(host, 'End game').click();

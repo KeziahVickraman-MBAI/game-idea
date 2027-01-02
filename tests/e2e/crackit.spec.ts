@@ -107,3 +107,26 @@ test('wrong tries, a player leaving, and a refresh', async ({ browser }) => {
   await expect(rest[2]!.page.getByRole('heading', { name: 'Cracked it!' })).toBeVisible();
   await closeAll(seats);
 });
+
+test('the keyboard keeps its place while a thing moves, and hears about other people @webkit', async ({ browser }) => {
+  const { seats } = await openRoom(browser, 2);
+  await begin(seats[0]!);
+  const [page, other] = [seats[0]!.page, seats[1]!.page];
+  await expect(page.locator('.clues li').first()).toBeVisible();
+  const first = (await row(page))[0]!;
+  await page.locator('.board button').first().focus();
+  // Never touched again: every press goes wherever the focus is.
+  for (const [key, at] of [['ArrowRight', 1], ['ArrowRight', 2], ['ArrowLeft', 1], ['ArrowLeft', 0]] as const) {
+    await page.keyboard.press(key);
+    await expect.poll(async () => (await row(page)).indexOf(first), key).toBe(at);
+    await expect.poll(async () => (await row(other)).indexOf(first)).toBe(at);
+    await expect(page.locator('.board button:focus')).toHaveAttribute('data-thing', /\d/);
+    expect(await page.locator('.board button:focus').innerText()).toBe(first);
+  }
+  await page.getByRole('button', { name: 'I’m ready' }).click();
+  await expect(page.getByText('1 of 2 ready')).toBeVisible();
+  await other.locator('.board button').first().focus();
+  await other.keyboard.press('ArrowRight');
+  await expect(page.getByRole('status').filter({ hasText: `Ben moved ${first} to 2 of 5. Tap ready again` })).toHaveCount(1);
+  await closeAll(seats);
+});

@@ -291,4 +291,25 @@ describe('deep when people come and go', () => {
       for (const id of s.ids) expect(JSON.stringify(s.view(id))).not.toContain(question);
     }
   });
+  it('lets the host move on without someone who is here but not looking, after a long wait', () => {
+    const s = new Deep(3);
+    while (s.speaker === 'p0') s.choose('pass');
+    const { speaker } = s;
+    const skip = () => s.do('p0', { type: 'deep.skip', step: s.step });
+    s.wait(50_000);
+    expect(skip()).toBe('invalid');
+    s.wait(11_000);
+    expect(skip()).toBeUndefined();
+    expect(s.speaker).not.toBe(speaker);
+  });
+  it('never waits for ever on a vote, and silence is a no', () => {
+    const s = new Deep(3);
+    s.lap();
+    s.vote('p0', true); s.vote('p1', true);
+    s.wait(40_000);
+    expect(s.phase).toBe('deepVote');
+    s.wait(25_000);
+    expect(s.phase).not.toBe('deepVote');
+    expect(s.seen().level).toBe(1);
+  });
 });

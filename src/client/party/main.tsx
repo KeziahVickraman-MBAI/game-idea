@@ -63,7 +63,7 @@ function App({ code }: { code: string }) {
   }, [net.online]);
 
   if (status === 'gone') return <Message title="No room here" body="It may have expired, or the code is mistyped." />;
-  if (status === 'replaced') return <Message title="Open in another tab" body="You can only play from one tab at a time." retry={net.retry} />;
+  if (status === 'replaced') return <Message title="Already open in another tab" body="You can only play from one tab at a time." retry={net.retry} />;
   if (status === 'kicked') return <Message title="You’re out of this room" body="The host removed you, or your seat went to someone else." />;
   if (status === 'left') return <Message title="You left" body="Thanks for playing." />;
   const banner = lost && <p class="banner" role="status">Reconnecting…</p>;

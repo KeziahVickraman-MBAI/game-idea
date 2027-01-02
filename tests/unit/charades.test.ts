@@ -245,4 +245,15 @@ describe('charades when people come and go', () => {
     none.do('p0', { type: 'stop' });
     expect(none.c.turns).toHaveLength(0);
   });
+  it('lets the host move on without someone who is here but not looking, after a fair wait', () => {
+    const s = new Act(3);
+    while (s.c.performer === 'p0') { s.playTurn(); s.next(); }
+    const { performer } = s.c;
+    const skip = () => s.do('p0', { type: 'charades.skip', step: s.step });
+    expect(skip()).toBe('invalid');
+    s.wait(16_000);
+    expect(s.do(s.state.players.find((p) => p.id !== 'p0' && p.id !== performer)!.id, { type: 'charades.skip', step: s.step })).toBe('notYours');
+    expect(skip()).toBeUndefined();
+    expect(s.phase === 'ready' ? s.c.performer : '').not.toBe(performer);
+  });
 });

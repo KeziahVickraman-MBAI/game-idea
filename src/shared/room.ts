@@ -94,7 +94,7 @@ function join(s: RoomState, e: RoomEvent & { type: 'join' }, ctx: Context, metri
   if (seated().length >= MAX_PLAYERS && bot) remove(s, bot, ctx);
   if (seated().length >= MAX_PLAYERS) {
     const gone = seated().filter((p) => !p.connected).sort((a, b) => a.disconnectedAt - b.disconnectedAt)[0];
-    if (inGame(s) || !gone) return 'full';
+    if (inGame(s) || nightRunning(s) || !gone) return 'full';
     remove(s, gone, ctx);
   }
   const taken = new Set(seated().map((p) => p.seat));
@@ -154,6 +154,8 @@ function intent(s: RoomState, id: string, i: Intent, ctx: Context, metrics: stri
 
     case 'start': {
       if (!host) return 'notHost';
+      // A double tap on "Start the night" must not start the first game as well.
+      if (i.step !== undefined && i.step !== (s.step ?? 0)) return 'stale';
       if (inGame(s) || (nightOn(s) && s.phase !== 'lobby' && s.phase !== 'bridge')) return 'wrongPhase';
       if (nightOn(s) && s.phase === 'lobby') {
         if (online(s).length < 2 || !s.night!.lineup.length) return 'needPlayers';
@@ -271,6 +273,7 @@ function settle(s: RoomState, ctx: Context, metrics: string[]): boolean {
 
   // Somebody's phone may be asleep, but somebody has to be there.
   if (!moduleOf(s).pauses && seated(s).length < GAMES[gameOf(s)].min) {
+    moduleOf(s).stopped?.(s);
     enter(s, 'final', null, ctx);
     return true;
   }
@@ -312,5 +315,5 @@ export function nextWake(s: RoomState, d: Durations, now: number): number {
 
 /** When the room is deleted, unless someone does something first. */
 export const endOfLife = (s: RoomState, d: Durations): number =>
-  s.lastActivity + (s.notes?.length || moduleOf(s).holdsText?.(s) ? Math.min(d.expirePrivate, d.expire) : s.players.length || s.rounds.length ? d.expire : d.unused);
+  s.lastActivity + (s.notes?.length || s.bonus?.note !== undefined || moduleOf(s).holdsText?.(s) ? Math.min(d.expirePrivate, d.expire) : s.players.length || s.rounds.length ? d.expire : d.unused);
 export const expired = (s: RoomState, now: number, d: Durations): boolean => now >= endOfLife(s, d);

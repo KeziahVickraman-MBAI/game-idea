@@ -102,3 +102,8 @@ Made unattended. Newest at the bottom. Each one is cheap to reverse unless marke
 | 96 | If the host stops Charades mid-turn, the turn counts only if a word was guessed. | One good guess shouldn't vanish from the recap. |
 | 97 | The site is called Roomful, as UNIVERSE.md says. The daily stays "Sameish daily". | The daily is a game of Sameish, and people have shared it under that name. |
 | 98 | "Save image" draws the card on the phone and uses the share sheet, or downloads it. Nothing is uploaded. | Names stay on the phone. |
+| 99 | The host can carry on without someone who is connected but not looking: after 15 seconds in Charades, a minute in Deep, and 15 seconds after the last "ready" in Crack It if at least half agree. | One person in the kitchen shouldn't stop everyone. Deep waits longer, so a hard question is never rushed. |
+| 100 | A vote to go deeper closes after a minute, and silence is a no. No clock is shown. | It used to wait for ever for a phone that was on but ignored. |
+| 101 | With two players, Deep says plainly that "staying here" can give an answer away. | Decision 85 accepted this, but the screen still promised nobody would know. |
+| 102 | During a night, a full room is full even if someone is asleep between games. | A ninth person could take the seat, and the kept words, of someone whose phone had dimmed. |
+| 103 | A question about kept words ends if anyone at all leaves. | If it ended only when the speaker left, that would name them. |

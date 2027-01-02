@@ -111,8 +111,8 @@ export function Lobby({ view, net }: Screen) {
           <>
             {here < min && <p class="waiting">{shortOf(view, here)}</p>}
             {here < min && small
-              ? <button type="button" class="button second" onClick={() => net.send({ type: 'start', anyway: true })}>{here === 1 ? 'Play with bots' : 'Start anyway'}</button>
-              : <button type="button" class="button" disabled={here < min} onClick={() => net.send({ type: 'start' })}>Start the game</button>}
+              ? <button type="button" class="button second" onClick={() => net.send({ type: 'start', step: view.step, anyway: true })}>{here === 1 ? 'Play with bots' : 'Start anyway'}</button>
+              : <button type="button" class="button" disabled={here < min} onClick={() => net.send({ type: 'start', step: view.step })}>Start the game</button>}
           </>
         ) : <p class="waiting">{here < min ? `${min - here} more to start` : `Waiting for ${nameOf(view, view.hostId ?? '')} to start`}</p>}
       </footer>
@@ -126,7 +126,7 @@ function NightStart({ view, net, here }: Screen & { here: number }) {
   return (
     <>
       {here < 2 ? <p class="waiting">A night needs at least two of you.</p> : !ready && <p class="waiting">Answer the three questions to see the line-up.</p>}
-      <button type="button" class="button" disabled={here < 2 || !ready} onClick={() => net.send({ type: 'start' })}>Start the night</button>
+      <button type="button" class="button" disabled={here < 2 || !ready} onClick={() => net.send({ type: 'start', step: view.step })}>Start the night</button>
     </>
   );
 }

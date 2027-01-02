@@ -34,13 +34,14 @@ export function Choice<T extends string>({ legend, name, options, value, onPick 
 const STYLES = [{ id: 'act', name: 'Act it' }, { id: 'headsup', name: 'Heads up' }] as const;
 const SIDES = [{ id: 'together', name: 'All together' }, { id: 'teams', name: 'Two teams' }] as const;
 const ROUNDS = [{ id: '1', name: 'One' }, { id: '2', name: 'Two' }, { id: '3', name: 'Three' }] as const;
-const DEPTH: Record<GroupId, string> = {
-  new: 'Light questions only.',
-  friends: 'Starts light. Can get personal, if everyone says yes. Others guess before you answer.',
-  close: 'Starts light. Can go all the way, one level at a time, if everyone says yes. Others guess before you answer.',
-  couple: 'Starts light. Can go all the way, one level at a time, if you both say yes. Guess each other’s answers first.',
-  family: 'Light questions only.',
-  coworkers: 'Light questions only.',
+/** Each vote to go deeper comes between rounds, so the number of turns sets how far it can go. */
+const depthOf = (group: GroupId, rounds: number): string => {
+  const { cap, guess } = GROUPS.find((g) => g.id === group)!;
+  const reach = Math.min(cap, rounds);
+  const both = group === 'couple';
+  const how = reach === 1 ? (cap > 1 ? 'Light questions only, with one turn each. Add turns to go deeper.' : 'Light questions only.')
+    : `Starts light. Can get ${reach === 2 ? 'personal' : 'very personal'}, one level at a time, if ${both ? 'you both say' : 'everyone says'} yes.`;
+  return `${how}${guess ? (both ? ' Guess each other’s answers first.' : ' Others guess before you answer.') : ''}`;
 };
 const ABOUT = {
   act: 'The actor sees the word and acts it out. Everyone else shouts guesses.',
@@ -54,7 +55,7 @@ export function Options({ view, net, game }: Screen & { game: GameId }) {
     return (
       <>
         <Choice legend="Who’s here?" name="group" options={GROUPS} value={group} onPick={(g) => net.send({ type: 'set', group: g })} />
-        <p class="choice-about">{group ? DEPTH[group] : 'Until you say, questions stay light.'}</p>
+        <p class="choice-about">{group ? depthOf(group, rounds) : 'Until you say, questions stay light.'}</p>
         <Choice legend="Turns each" name="rounds" options={ROUNDS} value={`${rounds}`} onPick={(r) => net.send({ type: 'set', rounds: Number(r) as 1 | 2 | 3 })} />
       </>
     );
@@ -121,7 +122,7 @@ export function FinalActions({ view, net, result }: Screen & { /** Null when the
       <p class="note" role="status">{note}</p>
       {isHost(view) ? (
         <>
-          <button type="button" class="button" disabled={short && view.game !== 'sameish'} onClick={() => net.send(short ? { type: 'start', anyway: true } : { type: 'start' })}>Play again</button>
+          <button type="button" class="button" disabled={short && view.game !== 'sameish'} onClick={() => net.send(short ? { type: 'start', step: view.step, anyway: true } : { type: 'start', step: view.step })}>Play again</button>
           {short && <p class="waiting">{shortOf(view, here)}</p>}
           <button type="button" class="button quiet" onClick={() => net.send({ type: 'lobby' })}>Pick another game</button>
         </>

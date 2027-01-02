@@ -21,7 +21,7 @@ function SlotRow({ view, net, index }: Screen & { index: number }) {
   const here = Math.max(2, hereNow(view));
   const set = (to: string) => {
     play('tap');
-    net.send({ type: 'lineup', slots: to === 'out' ? games.filter((_, i) => i !== index) : games.map((g, i) => (i === index ? (to as GameId) : g)) });
+    net.send({ type: 'lineup', slots: games.map((g, i) => (i === index ? (to as GameId) : g)) });
   };
   return (
     <li>
@@ -32,9 +32,11 @@ function SlotRow({ view, net, index }: Screen & { index: number }) {
           <span aria-hidden="true">Change</span>
           <select aria-label={`Game ${index + 1}, ${GAMES[game].name}. Change it`} value={game} onChange={(e) => set(e.currentTarget.value)}>
             {GAME_IDS.map((id) => <option key={id} value={id} disabled={!canPlay(id, here) && id !== game}>{GAMES[id].name}</option>)}
-            {games.length > 1 && <option value="out">Take it out</option>}
           </select>
         </span>
+      )}
+      {isHost(view) && games.length > 1 && (
+        <button type="button" class="slot-out" aria-label={`Take out game ${index + 1}, ${GAMES[game].name}`} onClick={() => { play('tap'); net.send({ type: 'lineup', slots: games.filter((_, i) => i !== index) }); }}>×</button>
       )}
     </li>
   );
@@ -47,7 +49,14 @@ export function NightSetup({ view, net }: Screen) {
   const games = night.lineup.map((x) => x.game);
   const ready = games.length > 0;
   const here = Math.max(2, hereNow(view));
-  const extra = GAME_IDS.filter((g) => canPlay(g, here));
+  /** One they don't have yet if there is one, and before Deep, which ends the night. They can change it after. */
+  const add = () => {
+    const at = games.at(-1) === 'deep' ? games.length - 1 : games.length;
+    const able = GAME_IDS.filter((g) => canPlay(g, here) && g !== 'deep');
+    const game = able.find((g) => !games.includes(g)) ?? able.find((g) => g !== games[at - 1]) ?? 'charades';
+    play('tap');
+    net.send({ type: 'lineup', slots: [...games.slice(0, at), game, ...games.slice(at)] });
+  };
   return (
     <section class="picked" aria-label="The night">
       {host ? (
@@ -60,15 +69,9 @@ export function NightSetup({ view, net }: Screen) {
       {ready && (
         <div class="lineup">
           <div class="lineup-head"><h2>Tonight</h2><p>About {night.about} minutes</p></div>
-          <ol>{games.map((g, i) => <SlotRow key={`${i}-${g}`} view={view} net={net} index={i} />)}</ol>
+          <ol>{games.map((_, i) => <SlotRow key={i} view={view} net={net} index={i} />)}</ol>
           {host && games.length < MOST_GAMES && (
-            <span class="slot-change add">
-              <span aria-hidden="true">Add a game</span>
-              <select aria-label="Add a game" value="" onChange={(e) => { const g = e.currentTarget.value as GameId; e.currentTarget.value = ''; net.send({ type: 'lineup', slots: [...games, g] }); }}>
-                <option value="" disabled>Add a game</option>
-                {extra.map((id) => <option key={id} value={id}>{GAMES[id].name}</option>)}
-              </select>
-            </span>
+            <button type="button" class="button quiet" onClick={add}>Add a game</button>
           )}
         </div>
       )}
@@ -125,14 +128,14 @@ export function Bridge({ view, net }: Screen) {
         <p class="round-label">{night.at === 0 ? 'First up' : last ? 'Last one' : 'Next up'}</p>
         <GameArt game={view.game} size={150} />
         <Title>{info.name}</Title>
-        <p class="lede">{info.line}</p>
+        <p class="lede">{info.how}</p>
       </div>
       {host && view.game === 'charades' && <div class="picked"><Options view={view} net={net} game={view.game} /></div>}
       <footer class="actions">
         {host ? (
           <>
             {here < info.min && <p class="waiting">{info.name} needs {info.min - here} more.</p>}
-            <button type="button" class="button" disabled={here < info.min} onClick={() => net.send({ type: 'start' })}>Start {info.name}</button>
+            <button type="button" class="button" disabled={here < info.min} onClick={() => net.send({ type: 'start', step: view.step })}>Start {info.name}</button>
             <div class="pair">
               <button type="button" class="button quiet" onClick={() => net.send({ type: 'night.skip', step: view.step })}>Skip</button>
               <button type="button" class="button quiet" onClick={() => net.send({ type: 'night.end', step: view.step })}>Call it a night</button>

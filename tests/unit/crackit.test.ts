@@ -180,4 +180,49 @@ describe('crack it when people come and go', () => {
     s.connect('p1');
     expect(s.state.endsAt! - s.now).toBe(110_000);
   });
+  it('lets the host check the row without someone who has wandered off, after a fair wait', () => {
+    const s = new Sim(3);
+    s.do('p0', { type: 'set', game: 'crackit' });
+    s.do('p0', { type: 'start' });
+    s.wait(4000);
+    expect(s.phase).toBe('cracking');
+    const step = s.state.step!;
+    const board = () => s.view('p0').crack!.version;
+    const check = (by = 'p0') => s.do(by, { type: 'crack.check', step, board: board() });
+    expect(check()).toBe('invalid');
+    s.do('p0', { type: 'crack.ready', step, board: board(), on: true });
+    s.do('p1', { type: 'crack.ready', step, board: board(), on: true });
+    expect(check()).toBe('invalid');
+    s.wait(16_000);
+    expect(check('p1')).toBe('notHost');
+    expect(check()).toBeUndefined();
+    // A tap too many is for a board that has already been checked.
+    expect(s.state.crack!.wrong + s.state.crack!.results.length).toBe(1);
+    expect(s.state.crack!.ready).toEqual([]);
+    // One person alone is not "everyone but one".
+    if (s.phase === 'cracking') {
+      s.do('p0', { type: 'crack.ready', step, board: board(), on: true });
+      s.wait(16_000);
+      expect(check()).toBe('invalid');
+    }
+  });
+  it('keeps every clue in reach however often phones nap', () => {
+    const s = new Sim(4);
+    s.do('p0', { type: 'set', game: 'crackit' });
+    s.do('p0', { type: 'start' });
+    s.wait(4000);
+    const awake = () => new Set(s.state.players.filter((p) => p.connected).flatMap((p) => s.state.crack!.hands[p.id]!)).size;
+    const nap = (id: string) => { s.drop(id); s.wait(16_000); expect(awake(), id).toBe(s.state.crack!.puzzle.clues.length); };
+    nap('p1'); s.connect('p1'); nap('p2'); nap('p3'); s.connect('p3'); nap('p1');
+  });
+  it('gives time to read out a leaver\'s clues before anything is checked', () => {
+    const s = new Sim(4);
+    s.do('p0', { type: 'set', game: 'crackit' });
+    s.do('p0', { type: 'start' });
+    s.wait(4000);
+    for (const id of ['p0', 'p1', 'p2']) s.do(id, { type: 'crack.ready', step: s.state.step!, board: s.view(id).crack!.version, on: true });
+    s.do('p3', { type: 'leave' });
+    expect(s.phase).toBe('cracking');
+    expect(s.state.crack).toMatchObject({ wrong: 0, ready: [] });
+  });
 });

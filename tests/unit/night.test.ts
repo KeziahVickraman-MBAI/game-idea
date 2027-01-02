@@ -152,6 +152,19 @@ describe('a night', () => {
     expect(s.do('p0', { type: 'lobby' })).toBeUndefined();
     expect(s.view('p0').recap).toBeUndefined();
   });
+  it('does not start the first game on a double tap', () => {
+    const s = new Night(4);
+    const tap = { type: 'start', step: s.view('p0').step } as const;
+    expect(s.do('p0', tap)).toBeUndefined();
+    expect(s.do('p0', tap)).toBe('stale');
+    expect(s.phase).toBe('bridge');
+  });
+  it('keeps the seat of someone asleep between games, even when a ninth person turns up', () => {
+    const s = new Night(8);
+    s.begin();
+    s.drop('p3');
+    expect(s.join('p8')).toBe('full');
+  });
   it('skips one game per tap, even a double tap, and can end early', () => {
     const s = new Night(4);
     s.lineup('charades', 'crackit', 'sameish', 'deep');
@@ -341,6 +354,7 @@ describe('words kept for later', () => {
     expect(s.phase).toBe('bonus');
     const b = s.view(others(s, speaker)[0]!).bonus!;
     expect(b.question).toContain(NOTE);
+    expect(s.expired(s.state.lastActivity + 2 * 3_600_000), 'still somebody\'s words').toBe(true);
     expect(b.yours).toBeUndefined();
     expect(s.view(speaker).bonus!.yours).toBe(true);
     // Everyone is asked, or the one person who wasn't would be the answer.
@@ -349,6 +363,14 @@ describe('words kept for later', () => {
     expect(s.view('p0').bonus!.answer).toEqual([speaker]);
     s.do(s.host, { type: 'night.next', step: s.step });
     expect(JSON.stringify(s.state)).not.toContain(NOTE);
+  });
+  it('never name their speaker by vanishing when somebody leaves', () => {
+    for (const whose of ['speaker', 'other']) {
+      const { s, speaker } = withNote();
+      s.quit(); s.onward();
+      s.do(whose === 'speaker' ? speaker : others(s, speaker)[0]!, { type: 'leave' });
+      expect(s.phase, whose).toBe('bridge');
+    }
   });
   it('can be taken back at any time, even while the question is on screen', () => {
     const { s, speaker } = withNote();

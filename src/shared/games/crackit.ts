@@ -11,14 +11,14 @@ export interface CrackState {
   puzzle: Puzzle;
   /** Clue numbers by person. */
   hands: Record<string, number[]>;
-  /** People who stayed away long enough for others to be given copies. */
-  copied: string[];
   /** Left to right, as numbers in THINGS. */
   board: number[];
   /** Goes up with every change, so nobody is ready for a board they have not seen. */
   version: number;
   moved: { by: string; thing: number } | null;
   ready: string[];
+  /** When the host may check the row without whoever has not tapped ready. */
+  readyAt?: number;
   wrong: number;
   results: CrackResult[];
 }
@@ -31,6 +31,8 @@ const small = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(THINGS.l
 export const crackIntents = [
   v.strictObject({ type: v.literal('crack.move'), step, thing: small, to: small }),
   v.strictObject({ type: v.literal('crack.ready'), step, board: step, on: v.boolean() }),
+  /** The host, when somebody has wandered off without tapping ready. */
+  v.strictObject({ type: v.literal('crack.check'), step, board: step }),
   v.strictObject({ type: v.literal('crack.next'), step }),
 ] as const;
 
@@ -40,7 +42,7 @@ function begin(s: RoomState, results: CrackResult[], ctx: Context): void {
   const ids = seated(s).map((p) => p.id);
   const puzzle = makePuzzle(ids.length, SIZES[results.length]!, ctx.rng);
   s.crack = {
-    puzzle, results, hands: deal(puzzle.clues.length, ids, ctx.rng), copied: [],
+    puzzle, results, hands: deal(puzzle.clues.length, ids, ctx.rng),
     board: puzzle.board.map((n) => real(puzzle, n)), version: (s.crack?.version ?? 0) + 1, moved: null, ready: [], wrong: 0,
   };
   enter(s, 'puzzleCard', ctx.durations.modeCard, ctx);
@@ -81,6 +83,15 @@ function intent(s: RoomState, me: Player, i: Intent, ctx: Context): RoomError | 
       if (i.board !== c.version) return 'stale';
       c.ready = c.ready.filter((id) => id !== me.id);
       if (i.on) c.ready.push(me.id);
+      c.readyAt = ctx.now;
+      return;
+    case 'crack.check':
+      if (s.hostId !== me.id) return 'notHost';
+      if (s.phase !== 'cracking') return 'wrongPhase';
+      if (i.board !== c.version) return 'stale';
+      // At least half agree, and nobody has changed their mind for a while.
+      if (!c.ready.includes(me.id) || c.ready.length * 2 < seated(s).length || ctx.now < (c.readyAt ?? 0) + ctx.durations.slow) return 'invalid';
+      check(s, c, ctx);
       return;
     case 'crack.next':
       if (s.hostId !== me.id) return 'notHost';
@@ -108,15 +119,18 @@ function advance(s: RoomState, ctx: Context): void {
   if (s.phase === 'puzzleCard') {
     enter(s, 'cracking', ctx.durations.puzzle + ctx.durations.puzzleMore * c.results.length, ctx);
   } else if (s.phase === 'cracked') onward(s, c, ctx);
-  else if (everyoneReady(s, c, ctx.now, ctx.durations)) {
-    const right = c.board.every((thing, slot) => thing === real(c.puzzle, c.puzzle.solution[slot]!));
-    c.ready = [];
-    if (!right) {
-      c.wrong++;
-      c.version++;
-    }
-    if (right || c.wrong > SPARE) finish(s, c, right ? 'solved' : 'wrong', ctx);
-  } else finish(s, c, 'time', ctx);
+  else if (everyoneReady(s, c, ctx.now, ctx.durations)) check(s, c, ctx);
+  else finish(s, c, 'time', ctx);
+}
+
+function check(s: RoomState, c: CrackState, ctx: Context): void {
+  const right = c.board.every((thing, slot) => thing === real(c.puzzle, c.puzzle.solution[slot]!));
+  c.ready = [];
+  if (!right) {
+    c.wrong++;
+    c.version++;
+  }
+  if (right || c.wrong > SPARE) finish(s, c, right ? 'solved' : 'wrong', ctx);
 }
 
 function finish(s: RoomState, c: CrackState, result: CrackResult, ctx: Context): void {
@@ -155,7 +169,7 @@ const COPY_AFTER = (p: Player, d: Durations): number => p.disconnectedAt + d.cop
 
 /** People whose clues nobody awake has. */
 const silent = (s: RoomState, c: CrackState): Player[] =>
-  (s.phase === 'cracking' && online(s).length ? seated(s).filter((p) => !p.connected && c.hands[p.id]?.length && !c.copied.includes(p.id)) : []);
+  (s.phase === 'cracking' && online(s).length ? seated(s).filter((p) => !p.connected && c.hands[p.id]?.some((clue) => !online(s).some((q) => c.hands[q.id]?.includes(clue)))) : []);
 
 export const crackit: GameModule = {
   id: 'crackit',
@@ -170,7 +184,6 @@ export const crackit: GameModule = {
     const due = silent(s, c).find((p) => ctx.now >= COPY_AFTER(p, ctx.durations));
     if (!due) return false;
     share(s, c, c.hands[due.id]!, due.id);
-    c.copied.push(due.id);
     return true;
   },
   cutoff: (s) => s.endsAt,
@@ -191,14 +204,20 @@ export const crackit: GameModule = {
     const clues = c.hands[p.id] ?? [];
     delete c.hands[p.id];
     c.ready = c.ready.filter((id) => id !== p.id);
+    if (c.moved?.by === p.id) c.moved = null;
     share(s, c, clues, p.id);
+    // Time to read out what they were just dealt, before anything is checked.
+    if (clues.length && s.phase === 'cracking') {
+      c.ready = [];
+      c.version++;
+    }
   },
   played: (s, id) => id in (s.crack?.hands ?? {}) && byId(s, id) !== undefined,
   view,
   highlights(s) {
     const { results } = s.crack!;
     const solved = results.filter((r) => r === 'solved').length;
-    return results.length ? [{ title: 'Crack It', text: solved === SIZES.length ? 'Cracked all three' : `${solved} of ${SIZES.length} cracked`, who: [], rank: solved }] : [];
+    return solved ? [{ title: 'Crack It', text: solved === SIZES.length ? 'Cracked all three' : `${solved} of ${SIZES.length} cracked`, who: [], rank: solved }] : [];
   },
   score: () => 0,
 };

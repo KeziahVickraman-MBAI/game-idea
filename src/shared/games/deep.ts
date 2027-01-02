@@ -100,7 +100,7 @@ function endTurn(s: RoomState, d: DeepState, ctx: Context): void {
   if (d.round >= d.rounds) return enter(s, 'final', null, ctx);
   if (d.level >= d.cap) return beginRound(s, d, ctx);
   d.votes = {};
-  enter(s, 'deepVote', null, ctx);
+  enter(s, 'deepVote', ctx.durations.deepVote, ctx);
 }
 
 const TALKING = ['deepTalk', 'deepShow'];
@@ -153,7 +153,7 @@ function intent(s: RoomState, me: Player, i: Intent, ctx: Context): RoomError | 
     case 'deep.skip':
       if (s.hostId !== me.id) return 'notHost';
       if (s.phase === 'deepVote' || s.phase === 'deepLevel') return 'wrongPhase';
-      if (byId(s, spotlight(d))?.connected) return 'invalid';
+      if (byId(s, spotlight(d))?.connected && ctx.now < s.startedAt + ctx.durations.slowDeep) return 'invalid';
       endTurn(s, d, ctx);
       return;
     default:

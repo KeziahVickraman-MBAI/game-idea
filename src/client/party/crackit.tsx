@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { BRAND } from '../../shared/brand';
 import { THINGS } from '../../shared/games/puzzle';
 import { burst } from '../lib/burst';
 import { play } from '../lib/fx';
-import { useSlide } from './hooks';
+import { DURATIONS } from '../../shared/state';
+import { useSlide, useStill } from './hooks';
 import { FinalActions, GameArt } from './shell';
 import { isHost, LockedIn, nameOf, Timer, Title, type Screen } from './ui';
 
@@ -50,6 +51,22 @@ function Board({ view, net }: Screen) {
   }, [draft]);
   const order = draft ?? c.board;
   useSlide(root, order.join());
+  // Reordering takes the button out of the page for a moment, and the keyboard's place with it. Put it back.
+  const active = root.current?.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.thing : undefined;
+  useLayoutEffect(() => {
+    if (active === undefined) return;
+    const button = root.current!.querySelector<HTMLElement>(`[data-thing="${active}"]`);
+    if (button && button !== document.activeElement) button.focus({ preventScroll: true });
+  });
+  // Someone else's move, for people who can't see it slide. It also means nobody is ready any more.
+  const wasReady = useRef(false);
+  useEffect(() => {
+    const m = c.moved;
+    if (m && m.by !== view.you) setSaid(`${nameOf(view, m.by)} moved ${nameOfThing(m.thing)} to ${c.board.indexOf(m.thing) + 1} of ${c.board.length}.${wasReady.current ? ' Tap ready again when it’s right.' : ''}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per change to the row
+  }, [c.version]);
+  const ready = c.ready.includes(view.you);
+  useEffect(() => { wasReady.current = ready; }, [ready]);
   const drag = useRef<{ thing: number; x: number; moved: boolean; el: HTMLElement } | null>(null);
   const dropped = useRef(false);
 
@@ -101,7 +118,7 @@ function Board({ view, net }: Screen) {
         {order.map((thing, slot) => (
           <li key={thing} data-flip={thing}>
             <button
-              type="button" class={held === thing ? 'held' : c.moved?.thing === thing && c.moved.by !== view.you ? 'touched' : ''} disabled={view.paused}
+              type="button" data-thing={thing} class={held === thing ? 'held' : c.moved?.thing === thing && c.moved.by !== view.you ? 'touched' : ''} disabled={view.paused}
               aria-pressed={held === thing} aria-label={`${nameOfThing(thing)} ${THINGS[thing]!.shape}, ${slot + 1} of ${order.length}`}
               onClick={() => tap(thing, slot)} onKeyDown={(e) => key(e, thing, slot)}
               onPointerDown={(e) => down(e, thing)} onPointerMove={slide} onPointerUp={up} onPointerCancel={(e) => up(e, true)}
@@ -136,6 +153,9 @@ export function Cracking({ view, net }: Screen) {
   const ready = c.ready.includes(view.you);
   const here = view.players.filter((p) => !p.left && p.connected).map((p) => p.id);
   const wrong = useRef(c.wrong);
+  const still = useStill(`${c.version} ${c.ready.join()}`, DURATIONS.slow);
+  const missing = here.filter((id) => !c.ready.includes(id));
+  const enough = ready && missing.length > 0 && c.ready.length * 2 >= view.players.filter((p) => !p.left).length;
   useEffect(() => {
     if (c.wrong > wrong.current) play('crash');
     wrong.current = c.wrong;
@@ -158,6 +178,7 @@ export function Cracking({ view, net }: Screen) {
           type="button" class={`button${ready ? ' is-locked' : ''}`} aria-pressed={ready} disabled={view.paused}
           onClick={() => { play(ready ? 'tap' : 'lock'); net.send({ type: 'crack.ready', step: view.step, board: c.version, on: !ready }); }}
         >{ready ? 'Ready. Tap to undo' : 'This is right. I’m ready'}</button>
+        {isHost(view) && enough && still && <button type="button" class="button quiet" onClick={() => net.send({ type: 'crack.check', step: view.step, board: c.version })}>Check it without {missing.length === 1 ? nameOf(view, missing[0]!) : 'the others'}</button>}
       </footer>
     </main>
   );

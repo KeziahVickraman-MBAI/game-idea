@@ -4,7 +4,8 @@ import { burst } from '../lib/burst';
 import { play } from '../lib/fx';
 import { askTilt, canTilt, onNod } from '../lib/tilt';
 import { Avatar } from './art';
-import { useSeconds } from './hooks';
+import { DURATIONS } from '../../shared/state';
+import { useSeconds, useStill } from './hooks';
 import { FinalActions, GameArt } from './shell';
 import { find, isHost, nameOf, Timer, Title, type Screen } from './ui';
 
@@ -18,7 +19,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function Standing({ view }: { view: Screen['view'] }) {
   const c = view.charades!;
   if (!c.teams) {
-    return <p class="standing"><strong>{c.score}</strong> of {c.target} words</p>;
+    return <p class="standing"><strong>{c.score}</strong> {c.score === 1 ? 'word' : 'words'}. Target {c.target}.</p>;
   }
   return <p class="standing">{c.teams.map((t, i) => <span key={i} class={`side side-${i}`}>{TEAM[i]} <strong>{t.score}</strong></span>)}</p>;
 }
@@ -28,6 +29,14 @@ const teamOf = (view: Screen['view'], id: string): number | null => {
   return at < 0 ? null : at;
 };
 
+/** Which side this phone is on, and who with. */
+function MyTeam({ view }: { view: Screen['view'] }) {
+  const mine = teamOf(view, view.you);
+  if (mine === null) return null;
+  const mates = view.charades!.teams![mine]!.players.filter((id) => id !== view.you).map((id) => plain(view, id));
+  return <p class="how">You’re on <strong>{TEAM[mine]}</strong>{mates.length ? ` with ${mates.join(' and ')}` : ''}.</p>;
+}
+
 export function Ready({ view, net }: Screen) {
   const c = view.charades!;
   const mine = c.performer === view.you;
@@ -35,6 +44,7 @@ export function Ready({ view, net }: Screen) {
   const team = teamOf(view, c.performer);
   const [tilt, setTilt] = useState(tilting);
   const [note, setNote] = useState('');
+  const slow = useStill(view.step, DURATIONS.slow);
   useEffect(() => play('whoosh'), []);
   const headsup = c.style === 'headsup';
   const skip = () => net.send({ type: 'charades.skip', step: view.step });
@@ -51,14 +61,15 @@ export function Ready({ view, net }: Screen) {
       {mine
         ? <p class="how">{headsup ? 'Press start, then hold your phone to your forehead with the screen facing out. They give you clues.' : 'You’ll see a word. Act it out without talking, and keep your screen to yourself.'}</p>
         : <p class="how">{headsup ? 'Look at their phone and give clues. Don’t say the word.' : team !== null && teamOf(view, view.you) !== team ? 'Not your team. Watch, and keep quiet if you can.' : 'Look up. Shout out what you think it is.'}</p>}
+      <MyTeam view={view} />
       <Standing view={view} />
       <footer class="actions">
         {mine && headsup && canTilt() && <button type="button" class="button quiet" aria-pressed={tilt} onClick={() => void toggle()}>{tilt ? 'Tilt is on' : 'Use tilt as well'}</button>}
         {mine && <p class="note" role="status">{note}</p>}
         {mine && <button type="button" class="button" onClick={() => { play('lock'); net.send({ type: 'charades.begin', step: view.step }); }}>Start my 45 seconds</button>}
         {mine && <button type="button" class="button quiet" onClick={skip}>Sit this one out</button>}
-        {!mine && (away && isHost(view)
-          ? <button type="button" class="button" onClick={skip}>Carry on without {plain(view, c.performer)}</button>
+        {!mine && (isHost(view) && (away || slow)
+          ? <button type="button" class={`button${away ? '' : ' quiet'}`} onClick={skip}>Carry on without {plain(view, c.performer)}</button>
           : <p class="waiting">{away ? `${plain(view, c.performer)} is away` : `Waiting for ${plain(view, c.performer)} to start`}</p>)}
       </footer>
     </main>
@@ -151,6 +162,8 @@ export function Acting({ view, net }: Screen) {
         <Timer view={view} net={net} length={45} />
         <p class="mode-tag">Act it out. No talking.</p>
         <BigWord text={c.word ?? ''} />
+        {/* Not in Heads up, where speaking it would give it away. */}
+        <p class="sr-only" aria-live="polite">{c.word}</p>
         <p class="standing"><strong>{got}</strong> so far</p>
         {buttons}
       </main>
@@ -163,7 +176,7 @@ export function Acting({ view, net }: Screen) {
       <Timer view={view} net={net} length={45} />
       <Avatar seat={find(view, c.performer)?.seat ?? 0} size={130} off={!find(view, c.performer)?.connected} />
       <Title>{rival ? `${TEAM[team]} is guessing` : c.style === 'headsup' ? `Give ${plain(view, c.performer)} clues` : `What is ${plain(view, c.performer)} doing?`}</Title>
-      <p class="how">{rival ? 'Enjoy the show. Your team is next.' : c.style === 'headsup' ? 'The word is on their phone. Don’t say it.' : 'Look up and shout.'}</p>
+      <p class="how">{rival ? (c.next && teamOf(view, c.next) === teamOf(view, view.you) ? 'Enjoy the show. Your team is next.' : 'Enjoy the show.') : c.style === 'headsup' ? 'The word is on their phone. Don’t say it.' : 'Look up and shout.'}</p>
       <p class="got-count" role="status"><strong>{got}</strong> {got === 1 ? 'word' : 'words'}</p>
     </main>
   );
@@ -228,14 +241,19 @@ export function CharadesFinal({ view, net }: Screen) {
       <Title>{title}</Title>
       {c.teams ? <Standing view={view} /> : turns.length > 0 && <p class="how">{beat ? `The target was ${c.target}.` : `The target was ${c.target}, so ${c.target - c.score} short.`}</p>}
       {uneven && turns.length > 0 && <p class="how">One team had more turns, so words per turn decides it.</p>}
-      <ol class="table">
-        {turns.map((t, i) => (
-          <li key={i} class={t.player === view.you ? 'you' : ''}>
-            <Avatar seat={find(view, t.player)?.seat ?? 0} size={32} off={!find(view, t.player)?.connected} />
-            <span class="who">{cap(nameOf(view, t.player))}</span><strong>{t.got}</strong>
-          </li>
-        ))}
-      </ol>
+      {(c.teams ? c.teams.map((t) => turns.filter((x) => t.players.includes(x.player))) : [turns]).map((list, side) => list.length > 0 && (
+        <section key={side} class="team-turns" aria-label={c.teams ? TEAM[side] : 'Turns'}>
+          {c.teams && <h2>{TEAM[side]}</h2>}
+          <ol class="table">
+            {list.map((t, i) => (
+              <li key={i} class={t.player === view.you ? 'you' : ''}>
+                <Avatar seat={find(view, t.player)?.seat ?? 0} size={32} off={!find(view, t.player)?.connected} />
+                <span class="who">{cap(nameOf(view, t.player))}</span><strong>{t.got}</strong>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
       <FinalActions view={view} net={net} result={turns.length ? text : null} />
     </main>
   );

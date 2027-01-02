@@ -254,7 +254,8 @@ export function goodbye(s: RoomState, id: string, ctx: Context): void {
   if (s.night?.leader === id) s.night.leader = null;
   if (s.bonus) {
     delete s.bonus.picks[id];
-    if (s.bonus.answer === id) onward(s, ctx);
+    // If only the speaker's leaving ended a question about kept words, that would name them.
+    if (s.bonus.answer === id || (s.phase === 'bonus' && s.bonus.note !== undefined)) onward(s, ctx);
   }
   if (s.phase === 'bridge' && !plays(gameOf(s), seated(s).length)) toBridge(s, ctx);
 }

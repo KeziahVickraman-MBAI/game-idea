@@ -145,3 +145,38 @@ A read-only reviewer then read the new code: no critical, two high, three medium
 Each code fix has a test. Nobody but me has read the fixes.
 
 Not checked: Vercel's real network, and Upstash's and Turso's real services.
+
+# Universe audit
+
+## Method
+
+- `tests/e2e/whole-nights.spec.ts` plays whole nights by itself, using the line-up the app makes. It checks every screen, for the host, the person whose turn it is and everyone else. It looks for sideways scrolling, clipped names, small targets and WCAG A and AA problems. It also reads every message each phone receives, looking for secrets that belong to another. `AUDIT=1` plays 2, 3, 5 and 8 players at 360, 390 and 1280 wide: 12 nights.
+- `tests/unit/fuzz.test.ts` plays random nights with taps, stale taps, naps, leaves, kicks and joins, and checks every phone after each step. `FUZZ=400` runs the long version.
+- Fresh reviewers who had not seen the code: one for rules and secrets, one for screens, accessibility and fun.
+
+## Round 1
+
+All 12 nights passed, and so did 1,600 random games. **Critical: none. High: three. Medium: nine. Low: eleven.** All fixed.
+
+| Severity | Finding | Result |
+| --- | --- | --- |
+| high | With two players, the vote in Deep promised a privacy it can't give | the screen and How to play now say so |
+| high | Someone connected but absent stalled Charades, Deep and Crack It for everyone | the host can carry on without them, tested |
+| high | Moving a shape by keyboard could lose its place, and other people's moves were silent | focus stays, moves are spoken, tested in Chromium and WebKit |
+| medium | A double tap on "Start the night" also started the first game | fixed, tested |
+| medium | Crack It could become unsolvable when phones slept more than once | fixed, tested |
+| medium | Nobody was told which team they were on | shown before each turn, and the results are by team |
+| medium | The privacy page said the seat token and nickname never leave the phone | corrected |
+| medium | Deep's "can go all the way" ignored how many turns were set | the text now depends on it |
+| medium | Charades choices hid under the buttons on small phones | smaller art on short screens |
+| medium | Arrowing through the line-up menu could remove a game | separate buttons |
+| medium | A screen reader was not told the actor's next word | spoken in Act it only |
+| medium | White focus rings on white cards in Deep and Bluff | dark there now |
+| low | Kept words could stay 24 hours if everyone left during the answer | 2 hours, tested |
+| low | Leaving during a kept-words question named the speaker | fixed, tested |
+| low | Someone leaving Crack It could use up a try at once | fixed, tested |
+| low | A ninth person could take a sleeping player's seat mid-night | fixed, tested |
+| low | A Charades turn was lost when a two-player game ended by someone leaving | fixed |
+| low | "12 of 6 words", "0 of 3 cracked" on the recap, bridges without the rules, and unclear wording in three places | fixed |
+
+Found by me along the way: twelve bonus questions in a row at the end of a night, bonus questions with two right answers, and a game missing from the registry depending on which file loaded first. All fixed and tested.

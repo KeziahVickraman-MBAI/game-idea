@@ -107,7 +107,7 @@ function intent(s: RoomState, me: Player, i: Intent, ctx: Context): RoomError | 
       const performer = performerOf(c);
       if (me.id !== performer) {
         if (!host) return 'notYours';
-        if (byId(s, performer)?.connected) return 'invalid';
+        if (byId(s, performer)?.connected && ctx.now < s.startedAt + ctx.durations.slow) return 'invalid';
       }
       c.order.shift();
       nextTurn(s, c, ctx);

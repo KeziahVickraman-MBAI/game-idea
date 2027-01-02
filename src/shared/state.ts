@@ -45,6 +45,10 @@ export const DURATIONS = {
   /** When a phone has been away this long, others get copies of its clues. */
   copyClues: 15_000,
   deepLevel: 4000,
+  /** How long before the host may move on without someone who is here but not looking. */
+  slow: 15_000,
+  slowDeep: 60_000,
+  deepVote: 60_000,
   bonus: 30_000,
   bonusReveal: 12_000,
   /** A forgotten room that holds something private someone typed goes much sooner than `expire`. */

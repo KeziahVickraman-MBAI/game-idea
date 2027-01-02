@@ -1,7 +1,9 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { cleanText } from '../../shared/clean';
+import { DURATIONS } from '../../shared/state';
 import { Avatar } from './art';
+import { useStill } from './hooks';
 import { MyNotes } from './night';
 import { FinalActions, GameArt } from './shell';
 import { find, isHost, LockedIn, nameOf, Title, type Screen } from './ui';
@@ -14,6 +16,7 @@ const plain = (view: Screen['view'], id: string) => find(view, id)?.name ?? 'Som
 function Frame({ view, net, children, actions }: Screen & { children: ComponentChildren; actions: ComponentChildren }) {
   const d = view.deep!;
   const away = d.spotlight !== '' && !find(view, d.spotlight)?.connected;
+  const slow = useStill(view.step, DURATIONS.slowDeep) && d.spotlight !== '' && d.spotlight !== view.you;
   return (
     <main class="deep">
       <p class="round-label">{LEVELS[d.level]}</p>
@@ -21,7 +24,7 @@ function Frame({ view, net, children, actions }: Screen & { children: ComponentC
       {children}
       <footer class="actions">
         {actions}
-        {away && isHost(view) && <button type="button" class="button quiet" onClick={() => net.send({ type: 'deep.skip', step: view.step })}>Carry on without {plain(view, d.spotlight)}</button>}
+        {(away || slow) && isHost(view) && <button type="button" class="button quiet" onClick={() => net.send({ type: 'deep.skip', step: view.step })}>Carry on without {plain(view, d.spotlight)}</button>}
       </footer>
     </main>
   );
@@ -50,7 +53,7 @@ export function Ask({ view, net }: Screen) {
         </>
       )}
     >
-      <p class="how">Just you, for now. Swap it or pass as often as you like.</p>
+      <p class="how">Only you can see this. Swap it as often as you like, or pass.</p>
       <div class="deep-stage"><Title key={d.card} className="question">{d.question}</Title></div>
     </Frame>
   );
@@ -155,7 +158,7 @@ export function Vote({ view, net }: Screen) {
     <Frame view={view} net={net} actions={<LockedIn view={view} ids={here} done={d.voted ?? []} word="in" />}>
       <div class="deep-stage">
         <Title>A level deeper?</Title>
-        <p class="how">{DEEPER[d.level]} It only happens if everyone says yes. Nobody will see who said what.</p>
+        <p class="how">{DEEPER[d.level]} {view.players.filter((p) => !p.left).length > 2 ? 'It only happens if everyone says yes. Nobody will see who said what.' : 'It only happens if you both say yes. With just two of you, staying here can give an answer away. That’s fine too.'}</p>
         <div class="pair votes">
           <button type="button" class={`button quiet${d.yourVote === true ? ' chosen' : ''}`} aria-pressed={d.yourVote === true} onClick={() => cast(true)}>Yes</button>
           <button type="button" class={`button quiet${d.yourVote === false ? ' chosen' : ''}`} aria-pressed={d.yourVote === false} onClick={() => cast(false)}>Not yet</button>

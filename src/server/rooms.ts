@@ -3,6 +3,7 @@ import { inGame, isBusy } from '../shared/games/index';
 import { CONTENT } from '../shared/prompts';
 import { CLOSE, parseMessage, PING, PONG, type RoomError, type ServerMessage } from '../shared/protocol';
 import { gameOf } from '../shared/state';
+import { nightRunning } from '../shared/night';
 import { createRoom, endOfLife, expired, MAX_PLAYERS, nextWake, reduce, type Durations, type RoomEvent, type RoomPlan } from '../shared/room';
 import { viewFor } from '../shared/view';
 import type { RoomRecord, Store } from './store';
@@ -395,7 +396,7 @@ class LiveRoom {
     if (!s) return ws.close(CLOSE.gone, 'gone');
     const seated = s.players.filter((p) => !p.left && !p.bot);
     const playing = inGame(s);
-    const full = seated.length >= MAX_PLAYERS && (playing || seated.every((p) => p.connected));
+    const full = seated.length >= MAX_PLAYERS && (playing || nightRunning(s) || seated.every((p) => p.connected));
     this.send(ws, { type: 'needJoin', full, playing, players: seated.filter((p) => p.connected).length, game: gameOf(s) });
   }
 

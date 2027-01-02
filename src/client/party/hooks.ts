@@ -17,6 +17,17 @@ export function useSeconds(endsAt: number | null, offset: number): number {
   return Math.ceil(ms / 1000);
 }
 
+/** True once nothing in `what` has changed for this long. A moment longer than the server asks for. */
+export function useStill(what: unknown, ms: number): boolean {
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    setStill(false);
+    const id = setTimeout(() => setStill(true), ms + 1000);
+    return () => clearTimeout(id);
+  }, [what, ms]);
+  return still;
+}
+
 export interface Reveal { beats: Beat[]; /** Index of the latest beat, or -1. */ step: number; done: boolean }
 
 /** Steps through the reveal on the server's clock. `onBeat` skips beats that are already old. */
