@@ -2,6 +2,8 @@
 
 **Where it stands:** round 3 found no critical or high issues. Everything medium is fixed or accepted with a reason.
 
+The three rounds below were done on the Cloudflare version. What changed for Vercel is checked in its own section at the end.
+
 Severity: **critical** loses data, leaks answers or stops play. **High** breaks a spec rule in normal play. **Medium** is wrong in a real but less common case. **Low** is polish.
 
 ## Before the rounds: found and fixed while building
@@ -118,3 +120,16 @@ A separate reviewer read only the code changed after round 3, asking whether one
 ## Still unproven
 
 Real iPhones and Android phones, a real screen reader, Cloudflare's own network, real ads, and whether people find it fun.
+
+## Move to Vercel
+
+Found while moving, all fixed before the first commit to `main`:
+
+- **Critical.** The function Vercel's build tool produced was missing the database driver's native binary, and would have crashed on its first request. It now uses Turso's HTTPS client.
+- **High.** An error while setting a room's timer could have stopped the whole server. An old test caught it.
+
+Checked: `vercel build` runs without an account. The function it produced was started outside this repo and served every page and a round of a game, against a local Redis and a local copy of Turso's server. The daily, ads and room tests pass against that Turso server too. In the browser tests, phones in one room land on two copies of the app in turn.
+
+Load: 50 rooms of 5 players, all finished with the same ranking on every phone. Median 2 ms, worst 61 ms, on this Mac with shortened timers.
+
+Not checked: Vercel's real network, and Upstash's and Turso's real services.

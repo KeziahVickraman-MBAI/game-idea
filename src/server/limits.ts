@@ -1,5 +1,6 @@
 import { testing, type Env } from './env';
 import { clientKey } from './http';
+import type { RateLimit } from './store';
 
 /** Per-IP limits. A whole party, or a school, can share one address, so they are generous. */
 export async function allowed(env: Env, limiter: RateLimit, request: Request): Promise<boolean> {

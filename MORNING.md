@@ -14,14 +14,11 @@ Open http://localhost:8787. To try it alone you need three separate players, and
 
 ## Play on your phone over wifi
 
-**I could not test this.** Your Mac's firewall is on. Connections from the network address reach the laptop but never reach the game. Node is on the firewall's allowed list and `workerd`, the program that serves the game, is not. I left your firewall alone.
+I have not tested this. Your Mac's firewall blocked the old version, because `workerd` served it. Node serves this one, and Node was already on the firewall's allowed list, so it should work now.
 
-1. Run `npm run dev`. If macOS asks whether `workerd` may accept incoming connections, click **Allow**.
-2. If it doesn't ask, open System Settings, Network, Firewall, Options. Press **+** and add
-   `~/Desktop/game_idea/node_modules/@cloudflare/workerd-darwin-arm64/bin/workerd`, set to allow. Press Cmd+Shift+G in the file picker to paste the path.
-3. Find your laptop's address: `ipconfig getifaddr en0`. Say it prints `192.168.1.20`.
-4. On the **laptop**, open `http://192.168.1.20:8787`, not localhost. Otherwise the QR code points at localhost and phones can't follow it.
-5. Start a room and scan the QR code with phones on the same wifi.
+1. Run `npm run dev`. It prints an address for phones, like `http://192.168.1.20:8787`. If macOS asks whether `node` may accept incoming connections, click **Allow**.
+2. On the **laptop**, open that address, not localhost. Otherwise the QR code points at localhost and phones can't follow it.
+3. Start a room and scan the QR code with phones on the same wifi.
 
 If phones still can't connect, the wifi may keep devices apart, which guest and campus networks often do. A phone hotspot usually works. Anyone on that wifi can open the game while it runs, so stop it with Ctrl+C when you finish.
 
@@ -38,7 +35,7 @@ If phones still can't connect, the wifi may keep devices apart, which guest and 
 ## What doesn't, or isn't proven
 
 - **Real phones.** Tests used Chromium and WebKit on this Mac at phone sizes. The on-screen keyboard was only imitated.
-- **Cloudflare itself.** Everything ran on the local version. The 50-room load test was local too, with shortened timers and limits off.
+- **Vercel itself.** Vercel's own build tool accepts the project and the function it makes runs here, but nothing has run on their network. The 50-room load test was local too, with shortened timers and limits off.
 - **Real ads.** Google's script was never loaded for real, so its fit with the page's security policy is unproven.
 - **Prompt variety.** Only BUILD.md's prompts are live: 12 Match, 10 Hide, 10 Bluff. A group starts seeing repeats in its fifth game, or its third with 8 players. Daily prompts return every 4 to 5 days.
 - **Archive.** Empty, and it says so. It fills with real days once people play.
@@ -60,22 +57,40 @@ The full list is in DECISIONS.md.
 2. **Try it on a real iPhone and a real Android phone**, above all typing an answer with the keyboard open.
 3. **Review prompts.** Drafts are in `content/review/drafts.json`, with instructions beside them. Also check the aliases in `content/match.json`: I wrote all but two, and they change scores.
 4. **Settle the name**, check trademarks, and buy a domain.
-5. **Deploy.** This needs your Cloudflare account, so check its current limits and prices first.
-   1. `npx wrangler login`
-   2. `npx wrangler d1 create sameish`, then paste the id it prints into `wrangler.jsonc` as `database_id`.
-   3. In the same file, set `SITE_ORIGIN` (like `https://yourdomain.com`) and `CONTACT_EMAIL`. The contact page has no address until you do.
-   4. `npx wrangler d1 migrations apply DB --remote`
-   5. `npm run build:client && npx wrangler deploy`
-   6. Watch usage in the first week. While anyone is in a room, it wakes every 5 seconds to check who is still there, and that counts towards your Durable Object usage.
-   7. Attach the domain in the Cloudflare dashboard, then play one full game on it.
+5. **Deploy to Vercel.** See below.
 6. **Have someone qualified read the privacy policy and terms.**
+
+### Deploy to Vercel
+
+You need a Vercel account connected to GitHub. It adds two services, Upstash and Turso, which both have free plans.
+
+1. In Vercel, choose **Add New, Project**, import `game-idea` and press Deploy. Leave the build settings alone. **This first deploy fails on purpose**: it says there is no database yet.
+2. In the project, open **Storage**. Add **Upstash for Redis**, then **Turso**, and connect both to the project for Production and Preview. Leave any custom prefix box empty. Pick the region nearest your players, and the same one for both if you can.
+3. In **Settings, Functions**, set the function region to match. The default is Washington DC, which would feel slow from Asia.
+4. In **Settings, Environment Variables**, check that `REDIS_URL`, `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are there. Then add:
+   - `CRON_SECRET`: a long random string, such as what `openssl rand -hex 32` prints. Without it, the daily clean-up that the privacy page promises never runs.
+   - `SITE_ORIGIN`: like `https://yourdomain.com`, once you have a domain.
+   - `CONTACT_EMAIL`: the contact page has no address until you set it.
+5. In **Deployments**, redeploy the latest one. The build sets up the database by itself.
+6. Check these on the live address. They are what I could not test from here:
+   - The home page opens, and **Start a room** works.
+   - Three phones can join and finish a game. Nobody shows as "Away" without reason.
+   - A room left open for 6 minutes on a visible screen stays connected. Vercel cuts connections at 5 minutes, and the game should switch over unnoticed.
+   - `/daily` can be played and shows results.
+   - In **Settings, Cron Jobs**, run the job once. It should report 204.
+
+**Costs to know about**
+
+- Vercel's free Hobby plan is for personal, non-commercial use. Its terms don't mention ads, but plan on Pro ($20 a month) before you turn AdSense on.
+- Upstash's free plan allows 500,000 commands a month. My estimate is about 2,000 for a ten-minute game, so roughly 250 games. An open lobby uses them too. Watch the Upstash dashboard in the first week.
 
 ### Once people are playing
 
-- Counts: `npm run metrics -- --remote`. Your main number is `groups_replayed` against `rooms_finished`.
+- These commands use the live database. First put `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in a file called `.env.local`, copied from Vercel. Git ignores it.
+- Counts: `npm run metrics`. Your main number is `groups_replayed` against `rooms_finished`.
 - Each day, read the finished results before writing a note. Notes go in `content/notes.json` as `{ "2027-02-01": "What surprised us..." }`, then deploy again.
-- Reports: `npx wrangler d1 execute DB --remote --command "SELECT * FROM report"`
-- Hide an answer in every wording, now and later: `npx wrangler d1 execute DB --remote --command "INSERT INTO hidden_answer (key) VALUES ('the answer')"`
+- Reports: `npm run sql -- "SELECT * FROM report"`
+- Hide an answer in every wording, now and later: `npm run sql -- "INSERT INTO hidden_answer (key) VALUES ('the answer')"`
 
 ### AdSense, after that
 
@@ -83,8 +98,8 @@ Approval isn't guaranteed.
 
 1. Have at least 10 archive days with real results and a note each.
 2. Create the AdSense account and add the site. **Turn Auto ads off**, or Google may put ads beside game buttons.
-3. Put your publisher id in `ADSENSE_CLIENT` (like `ca-pub-1234567890123456`) and deploy. `/ads.txt` and the privacy page's advertising section then appear, with ads still off.
+3. In Vercel's environment variables, put your publisher id in `ADSENSE_CLIENT` (like `ca-pub-1234567890123456`) and redeploy. `/ads.txt` and the privacy page's advertising section then appear, with ads still off.
 4. Check `/ads.txt` against the line AdSense gives you.
 5. In "Privacy & messaging", turn on the European regulations message.
 6. Create three ad units and put their ids in the `ADSENSE_SLOT_` settings.
-7. After approval, set `ADS_ENABLED` to `"true"` and deploy. Never click your own ads.
+7. After approval, set `ADS_ENABLED` to `true` and redeploy. Never click your own ads.

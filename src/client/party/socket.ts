@@ -20,6 +20,8 @@ export interface Connection {
 
 const PING_EVERY = 5000;
 const PONG_WITHIN = 12_000;
+/** A tab hidden this long, with no game on, stops holding a connection until someone looks at it. */
+const REST_AFTER = 10 * 60_000;
 
 /** Keeps one socket open to the room, and reconnects to the same seat when it drops. */
 export function useRoom(code: string): Connection {
@@ -27,6 +29,8 @@ export function useRoom(code: string): Connection {
     status: 'connecting', online: false, view: null, offset: 0, joinInfo: null, error: null,
   });
   const socket = useRef<WebSocket | null>(null);
+  /** What was sent while a new socket was taking over. Null when that is not happening. */
+  const held = useRef<ClientMessage[] | null>(null);
   const open = useRef<() => void>(() => {});
   const finish = useRef<() => void>(() => {});
 
@@ -39,35 +43,66 @@ export function useRoom(code: string): Connection {
     /** Set once the room is over for this tab, so waking up does not walk back in. */
     let ended = false;
     let timer: number | undefined;
+    /** The socket about to take over from the current one. */
+    let next: WebSocket | null = null;
+    let nextSince = 0;
+    let hiddenSince = document.visibilityState === 'visible' ? Infinity : Date.now();
+    let resting = false;
+    /** No game to miss: still on the join form, in the lobby, or looking at the final scores. */
+    let quiet = true;
     const patch = (p: Partial<Connection>) => set((s) => ({ ...s, ...p }));
 
-    const connect = () => {
-      clearTimeout(timer);
-      if (stopped) return;
-      ended = false;
-      offset = -Infinity;
+    const dropNext = () => {
+      const ws = next;
+      next = null;
+      ws?.close();
+    };
+    /** Sends what was held back, now that it is clear which socket is ours. */
+    const release = () => {
+      const list = held.current ?? [];
+      held.current = null;
+      for (const msg of list) if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(msg));
+    };
+    const promote = (ws: WebSocket) => {
       const old = socket.current;
-      socket.current = null;
-      old?.close();
-      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/rooms/${code}/ws`);
+      next = null;
       socket.current = ws;
-      heard = Date.now();
+      offset = -Infinity;
+      old?.close();
+    };
+
+    const dial = (): WebSocket => {
+      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/rooms/${code}/ws`);
       ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', token: seats.get(code) } satisfies ClientMessage));
       ws.onmessage = (e: MessageEvent<string>) => {
+        if (ws !== socket.current && ws !== next) return;
         heard = Date.now();
         tries = 0;
         if (e.data === PONG) return;
         const msg = JSON.parse(e.data) as ServerMessage;
+        if (msg.type === 'swap') return swap();
+        const took = ws === next;
+        if (took) promote(ws);
         if (msg.type === 'view') {
           offset = Math.max(offset, msg.view.now - Date.now());
+          quiet = msg.view.phase === 'lobby' || msg.view.phase === 'final';
           patch({ status: 'in', online: true, view: msg.view, offset });
           seats.touch(code);
         } else if (msg.type === 'welcome') seats.set(code, msg.token);
         else if (msg.type === 'needJoin') patch({ status: 'join', online: true, joinInfo: msg, view: null });
         else patch({ error: { code: msg.error, at: Date.now() } });
+        if (took) release();
       };
       ws.onclose = (e) => {
-        if (socket.current !== ws || stopped) return;
+        if (stopped) return;
+        if (ws === next) {
+          // The swap failed. The old socket still works, so carry on with it.
+          next = null;
+          return release();
+        }
+        if (socket.current !== ws) return;
+        // The new socket has the seat already. Its first message is on the way.
+        if (next) return promote(next);
         socket.current = null;
         ended = e.code === CLOSE.gone || e.code === CLOSE.replaced || e.code === CLOSE.kicked;
         if (e.code === CLOSE.gone) return patch({ status: 'gone', online: false });
@@ -77,14 +112,49 @@ export function useRoom(code: string): Connection {
           return patch({ status: 'kicked', online: false });
         }
         patch({ online: false });
+        if (forgotten()) {
+          resting = true;
+          return;
+        }
         const wait = Math.min(5000, tries++ === 0 ? 100 : 300 * 2 ** tries) + Math.random() * 200;
         timer = setTimeout(connect, wait);
       };
+      return ws;
+    };
+
+    const forgotten = () => quiet && Date.now() - hiddenSince > REST_AFTER;
+
+    /** The host cuts long connections. Open the next one first, so the seat is never empty. */
+    const swap = () => {
+      if (next || stopped || ended) return;
+      if (forgotten()) return socket.current?.close();
+      held.current = [];
+      nextSince = Date.now();
+      next = dial();
+    };
+
+    const connect = () => {
+      clearTimeout(timer);
+      if (stopped) return;
+      ended = false;
+      resting = false;
+      offset = -Infinity;
+      dropNext();
+      held.current = null;
+      const old = socket.current;
+      socket.current = null;
+      old?.close();
+      heard = Date.now();
+      socket.current = dial();
     };
     open.current = connect;
     finish.current = () => { ended = true; clearTimeout(timer); };
 
     const beat = setInterval(() => {
+      if (next && Date.now() - nextSince > PING_EVERY) {
+        dropNext();
+        release();
+      }
       const ws = socket.current;
       if (!ws) return;
       if (Date.now() - heard > PONG_WITHIN) {
@@ -94,8 +164,10 @@ export function useRoom(code: string): Connection {
     }, PING_EVERY);
     // A phone that wakes up should not wait for the next retry.
     const wake = () => {
+      hiddenSince = document.visibilityState === 'visible' ? Infinity : Math.min(hiddenSince, Date.now());
       const ws = socket.current;
       if (document.visibilityState !== 'visible' || ended) return;
+      if (resting) return connect();
       if (ws?.readyState === WebSocket.OPEN) ws.send(PING);
       if (Date.now() - heard > PING_EVERY * 1.5 && (ws || timer)) connect();
     };
@@ -108,13 +180,15 @@ export function useRoom(code: string): Connection {
       clearInterval(beat);
       document.removeEventListener('visibilitychange', wake);
       removeEventListener('online', wake);
+      dropNext();
       socket.current?.close();
     };
   }, [code]);
 
   const [send] = useState(() => (msg: ClientMessage) => {
     const ws = socket.current;
-    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+    if (held.current && msg.type !== 'leave') held.current.push(msg);
+    else if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
     // Leaving works without a signal too: the room notices the silence by itself.
     if (msg.type !== 'leave') return;
     finish.current();

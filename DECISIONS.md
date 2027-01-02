@@ -57,3 +57,11 @@ Made unattended. Newest at the bottom. Each one is cheap to reverse unless marke
 | 51 | The daily counts a word and its plural together even when they mean different things (glass, glasses). Accepted. | The spec asks for simple plurals to be equal. |
 | 52 | Numbers of 7 or more digits are not shown publicly, unless they are round amounts like 1,000,000. | They may be phone numbers. The limit was 5 digits, which hid "$10,000". |
 | 53 | A room with anyone in it wakes every 5 seconds to look for silent phones. | That is how a dark phone loses the host role in 12 to 17s. It uses more Durable Object time than waking every 20s. |
+| 54 | Hosting moved from Cloudflare to Vercel, at the owner's request. This replaces section 6 of BUILD.md, and every earlier mention here of Workers, Durable Objects, D1 or wrangler. | Vercel Functions now serve WebSockets. The rules, screens and SQL did not change. |
+| 55 | Rooms live in Upstash Redis as one record with a version. A server saves only if the version is the one it read, and tries again if not. | Vercel can put phones from one room on different servers, and each of them runs the room's clock. |
+| 56 | The daily stays on SQLite, hosted by Turso. | Results rely on a SQLite rule for picking the commonest wording. Every query could stay as it was. |
+| 57 | Phones open a new connection after 3 to 4 minutes and then drop the old one. | Vercel ends each connection at 5 minutes on the free plan. Waiting for that would show everyone as away at once. |
+| 58 | A phone on a server that died is let go after 17 to 22s, against 12 to 17s for one that just went silent. | The other servers only hear about it through a shared note, updated every 5 seconds. |
+| 59 | A tab hidden for 10 minutes outside a game stops reconnecting until someone looks at it. | An open connection keeps a Vercel server running, and costs Redis commands. |
+| 60 | Rate limits count in Redis, next to the IP address, for one minute. The privacy page says so. | Separate servers have to share the count. |
+| 61 | Database changes run as part of the Vercel build, which stops with instructions if no database is connected. | One less step to forget. |

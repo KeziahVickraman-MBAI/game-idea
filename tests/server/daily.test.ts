@@ -1,7 +1,7 @@
-import { createExecutionContext, createScheduledController, waitOnExecutionContext } from 'cloudflare:test';
-import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
-import worker from '../../src/worker/index';
+import { fetchApp, testEnv } from './harness';
+
+const { env } = await testEnv();
 
 const ORIGIN = 'https://game.test';
 const NOON = Date.parse('2027-03-10T12:00:00Z');
@@ -10,20 +10,20 @@ const H = 3_600_000;
 const hex = (n: number) => n.toString(16).padStart(32, '0');
 let ip = 0;
 
-/** Calls the Worker with test hooks on, so each test owns its own clock. */
+/** Calls the app with test hooks on, so each test owns its own clock. */
 async function call(path: string, { now = NOON, player, method = 'GET', body, form, origin = ORIGIN, limit }: {
   now?: number; player?: number | string; method?: string; body?: unknown; form?: Record<string, string>; origin?: string; limit?: string;
 } = {}): Promise<Response> {
-  const headers: Record<string, string> = { Origin: origin, 'x-test-now': String(now), 'CF-Connecting-IP': limit ?? `198.51.100.${ip++ % 250}` };
+  const headers: Record<string, string> = { Origin: origin, 'x-test-now': String(now), 'x-client-ip': limit ?? `198.51.100.${ip++ % 250}` };
   if (limit) headers['x-test-limit'] = '1';
   if (player !== undefined) headers.Cookie = `player=${typeof player === 'number' ? hex(player) : player}`;
-  const ctx = createExecutionContext();
-  const res = await worker.fetch(
-    new Request(ORIGIN + path, { method: body || form ? 'POST' : method, headers, redirect: 'manual', ...(body ? { body: JSON.stringify(body) } : form ? { body: new URLSearchParams(form) } : {}) }) as Parameters<typeof worker.fetch>[0],
-    { ...env, TEST_HOOKS: '1' }, ctx,
-  );
-  await waitOnExecutionContext(ctx);
-  return res;
+  return fetchApp(new Request(ORIGIN + path, { method: body || form ? 'POST' : method, headers, redirect: 'manual', ...(body ? { body: JSON.stringify(body) } : form ? { body: new URLSearchParams(form) } : {}) }), { ...env, TEST_HOOKS: '1' });
+}
+/** What Vercel's daily timer does. */
+async function cleanUp(now: number): Promise<void> {
+  const headers = { Authorization: 'Bearer s3cret', 'x-test-now': String(now) };
+  const res = await fetchApp(new Request(`${ORIGIN}/api/cron`, { headers }), { ...env, TEST_HOOKS: '1', CRON_SECRET: 's3cret' });
+  expect(res.status).toBe(204);
 }
 const today = async (now = NOON) => (await (await call('/api/daily', { now })).json()) as { day: string; prompts: { id: string; mode: string; text: string }[] };
 const five = (x: string) => [x, x, x, x, x];
@@ -35,7 +35,7 @@ const crowd = async (from: number, to: number, text: (i: number) => string, now 
 };
 
 beforeEach(async () => {
-  for (const t of ['daily_day', 'daily_play', 'daily_answer', 'daily_tally', 'daily_total', 'hidden_answer', 'report', 'metric']) await env.DB.exec(`DELETE FROM ${t}`);
+  for (const t of ['daily_day', 'daily_play', 'daily_answer', 'daily_tally', 'daily_total', 'hidden_answer', 'report', 'metric']) await env.DB.prepare(`DELETE FROM ${t}`).run();
 });
 
 describe('playing', () => {
@@ -280,10 +280,7 @@ describe('floods', () => {
   it('refuses a huge body without reading it', async () => {
     let pulled = 0;
     const body = new ReadableStream({ pull(c) { pulled++; if (pulled > 200) c.close(); else c.enqueue(new Uint8Array(1024).fill(97)); } });
-    const res = await worker.fetch(
-      new Request(`${ORIGIN}/api/daily`, { method: 'POST', body, headers: { Origin: ORIGIN } }) as Parameters<typeof worker.fetch>[0],
-      { ...env, TEST_HOOKS: '1' }, createExecutionContext(),
-    );
+    const res = await fetchApp(new Request(`${ORIGIN}/api/daily`, { method: 'POST', body, duplex: 'half', headers: { Origin: ORIGIN } } as RequestInit), { ...env, TEST_HOOKS: '1' });
     expect(res.status).toBe(400);
     expect(pulled).toBeLessThan(20);
   });
@@ -305,9 +302,7 @@ describe('privacy', () => {
   it('forgets who answered after 90 days and keeps the totals', async () => {
     await submit(1, five('phone'));
     await submit(1, five('keys'), NOON + 24 * H);
-    const ctx = createExecutionContext();
-    await worker.scheduled(createScheduledController({ scheduledTime: new Date(NOON + 91 * 24 * H), cron: '17 0 * * *' }) as Parameters<typeof worker.scheduled>[0], env);
-    await waitOnExecutionContext(ctx);
+    await cleanUp(NOON + 91 * 24 * H);
     const left = await env.DB.prepare('SELECT DISTINCT day FROM daily_answer').all<{ day: string }>();
     expect(left.results.map((r) => r.day)).toEqual(['2027-03-11']);
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM daily_play').first<{ n: number }>())!.n).toBe(1);
@@ -315,7 +310,7 @@ describe('privacy', () => {
   });
   it('folds wordings few people gave into one unnamed total after 90 days', async () => {
     await crowd(1, 8, (i) => (i === 1 ? 'my neighbour dave' : 'phone'));
-    await worker.scheduled(createScheduledController({ scheduledTime: new Date(NOON + 91 * 24 * H), cron: '17 0 * * *' }) as Parameters<typeof worker.scheduled>[0], env);
+    await cleanUp(NOON + 91 * 24 * H);
     const rows = await env.DB.prepare('SELECT key, SUM(count) AS n FROM daily_tally GROUP BY key ORDER BY n').all<{ key: string; n: number }>();
     expect(rows.results.some((r) => r.key.includes('dave'))).toBe(false);
     expect(rows.results.some((r) => r.key === 'phone')).toBe(true);
@@ -331,7 +326,7 @@ describe('privacy', () => {
     ]);
   });
   it('ignores the test clock unless test hooks are on', async () => {
-    const res = await exports.default.fetch(new Request(`${ORIGIN}/api/daily`, { headers: { 'x-test-now': String(NOON) } }));
+    const res = await fetchApp(new Request(`${ORIGIN}/api/daily`, { headers: { 'x-test-now': String(NOON) } }), env);
     expect(((await res.json()) as { day: string }).day).toBe(new Date().toISOString().slice(0, 10));
   });
 });

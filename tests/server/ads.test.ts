@@ -1,7 +1,7 @@
-import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
-import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
-import worker from '../../src/worker/index';
+import { fetchApp, testEnv } from './harness';
+
+const { env } = await testEnv();
 
 const ORIGIN = 'https://game.test';
 const ON = {
@@ -11,10 +11,8 @@ const NOON = Date.parse('2028-03-10T12:00:00Z');
 const hex = (n: number) => n.toString(16).padStart(32, '0');
 
 async function get(path: string, vars: Record<string, string> = ON, { now = NOON, player = 1, body }: { now?: number; player?: number; body?: unknown } = {}) {
-  const ctx = createExecutionContext();
   const init = { headers: { Origin: ORIGIN, 'x-test-now': String(now), Cookie: `player=${hex(player)}` }, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) };
-  const res = await worker.fetch(new Request(ORIGIN + path, init) as Parameters<typeof worker.fetch>[0], { ...env, TEST_HOOKS: '1', ...vars }, ctx);
-  await waitOnExecutionContext(ctx);
+  const res = await fetchApp(new Request(ORIGIN + path, init), { ...env, TEST_HOOKS: '1', ...vars });
   return { status: res.status, csp: res.headers.get('Content-Security-Policy')!, html: await res.text(), type: res.headers.get('Content-Type') };
 }
 const AD = /googlesyndication|adsbygoogle/;

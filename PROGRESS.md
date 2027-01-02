@@ -3,7 +3,7 @@
 | Milestone | State |
 | --- | --- |
 | M1 Rules | done: matching and scoring, 117 tests |
-| M2 Party mode | done: reducer, Durable Object, 4-browser game with refresh and host leaving |
+| M2 Party mode | done: reducer, live rooms, 4-browser game with refresh and host leaving |
 | M3 Feel | done: design, reveal, sound, keyboard handling; checked at 360, 390, 1280 |
 | M4 Deploy and playtest | human only; listed in MORNING.md |
 | M5 Daily and content pages | done: API, game, results, archive, reports, purge, content pages, rollover tests |
@@ -18,3 +18,4 @@
 - M6: load test with 50 rooms, error counting, socket cap, security headers, axe on every screen.
 - M7: ads behind `ADS_ENABLED`, tested against a fake Google script.
 - Audit 1: two reviewers, real-time games in Chromium. Audit 2: one reviewer, WebKit games; found a high caused by an audit 1 fix. Audit 3: one reviewer, no critical or high.
+- Vercel: moved off Cloudflare (decisions 54 to 61). Old Worker tests ported one for one, plus tests with two servers sharing one Redis, a server dying, and a game played across constant connection swaps.

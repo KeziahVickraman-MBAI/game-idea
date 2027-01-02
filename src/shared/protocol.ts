@@ -37,8 +37,8 @@ export type ClientMessage = v.InferOutput<typeof messageSchema>;
 /** Messages are small. Anything bigger is not from our client. */
 export const MAX_MESSAGE = 2048;
 
-export function parseMessage(raw: string | ArrayBuffer): ClientMessage | null {
-  if (typeof raw !== 'string' || raw.length > MAX_MESSAGE) return null;
+export function parseMessage(raw: string): ClientMessage | null {
+  if (raw.length > MAX_MESSAGE) return null;
   try {
     const parsed = v.safeParse(messageSchema, JSON.parse(raw));
     return parsed.success ? parsed.output : null;
@@ -53,6 +53,8 @@ export type RoomError =
 export type ServerMessage =
   | { type: 'needJoin'; full: boolean; playing: boolean; players: number }
   | { type: 'welcome'; token: string }
+  /** This socket is about to reach the host's time limit. Open another, then let it go. */
+  | { type: 'swap' }
   | { type: 'view'; view: import('./view').RoomView }
   | { type: 'error'; error: RoomError };
 

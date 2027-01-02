@@ -13,7 +13,7 @@ export default defineConfig({
     assetsInlineLimit: 0,
     rollupOptions: {
       input: { party: 'src/client/party/main.tsx', daily: 'src/client/daily/main.tsx', site: 'src/client/site.ts', style: 'src/client/style.css' },
-      // Fixed names, because the Worker writes the script tags. Assets are revalidated by ETag.
+      // Fixed names, because the server writes the script tags. Assets are revalidated by ETag.
       output: { entryFileNames: 'assets/[name].js', chunkFileNames: 'assets/[name]-[hash].js', assetFileNames: 'assets/[name][extname]' },
     },
   },

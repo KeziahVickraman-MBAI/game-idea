@@ -432,7 +432,7 @@ function shuffle<T>(list: T[], rng: () => number): T[] {
   return a;
 }
 
-/** When the room next needs to act. The Durable Object sets its one alarm to this. */
+/** When the room next needs to act. Servers with a phone in the room set their timer to this. */
 export function nextWake(s: RoomState, d: Durations, now: number): number {
   const times = [endOfLife(s, d)];
   const host = s.hostId ? byId(s, s.hostId) : undefined;
@@ -450,5 +450,6 @@ export function nextWake(s: RoomState, d: Durations, now: number): number {
   return Math.min(...times);
 }
 
-const endOfLife = (s: RoomState, d: Durations): number => s.lastActivity + (s.players.length || s.rounds.length ? d.expire : d.unused);
+/** When the room is deleted, unless someone does something first. */
+export const endOfLife = (s: RoomState, d: Durations): number => s.lastActivity + (s.players.length || s.rounds.length ? d.expire : d.unused);
 export const expired = (s: RoomState, now: number, d: Durations): boolean => now >= endOfLife(s, d);
