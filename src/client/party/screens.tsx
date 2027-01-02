@@ -1,6 +1,7 @@
 import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { BRAND } from '../../shared/brand';
+import { GAMES } from '../../shared/games/catalogue';
 import { rank, type Award } from '../../shared/scoring';
 import type { RoomView } from '../../shared/view';
 import { burst } from '../lib/burst';
@@ -8,12 +9,9 @@ import { copyText } from '../lib/copy';
 import { play } from '../lib/fx';
 import { store } from '../lib/store';
 import { Avatar } from './art';
+import { FinalActions, GamePicker, hereNow, shortOf } from './shell';
 import { guestHistory, type Connection } from './socket';
 import { find, isHost, nameOf, Title, type Screen } from './ui';
-
-const MIN = 3;
-const short = (here: number): string =>
-  (here === 1 ? 'On your own? Three bots can play. Two more people gets you the full game.' : `${MIN - here} more for the full game. Bluff needs three.`);
 
 export function Join({ net, code }: { net: Connection; code: string }) {
   const [name, setName] = useState(store.get('name') ?? '');
@@ -69,8 +67,10 @@ function QrCode({ text }: { text: string }) {
 export function Lobby({ view, net }: Screen) {
   const link = `${location.origin}/r/${view.code}`;
   const [note, setNote] = useState('');
-  const here = view.players.filter((p) => p.connected).length;
+  const here = hereNow(view);
   const host = isHost(view);
+  const { min } = GAMES[view.game];
+  const small = view.game === 'sameish';
   const share = async () => {
     if (navigator.share) {
       try {
@@ -104,15 +104,16 @@ export function Lobby({ view, net }: Screen) {
           ))}
         </ul>
       </section>
+      <GamePicker view={view} net={net} />
       <footer class="actions">
         {host ? (
           <>
-            {here < MIN && <p class="waiting">{short(here)}</p>}
-            {here < MIN
+            {here < min && <p class="waiting">{shortOf(view, here)}</p>}
+            {here < min && small
               ? <button type="button" class="button second" onClick={() => net.send({ type: 'start', anyway: true })}>{here === 1 ? 'Play with bots' : 'Start anyway'}</button>
-              : <button type="button" class="button" onClick={() => net.send({ type: 'start' })}>Start the game</button>}
+              : <button type="button" class="button" disabled={here < min} onClick={() => net.send({ type: 'start' })}>Start the game</button>}
           </>
-        ) : <p class="waiting">{here < MIN ? `${MIN - here} more to start` : `Waiting for ${nameOf(view, view.hostId ?? '')} to start`}</p>}
+        ) : <p class="waiting">{here < min ? `${min - here} more to start` : `Waiting for ${nameOf(view, view.hostId ?? '')} to start`}</p>}
       </footer>
     </main>
   );
@@ -166,19 +167,13 @@ export function resultText(view: RoomView, url: string): string {
 
 export function Final({ view, net }: Screen) {
   const { ranking, awards } = view.final!;
-  const [note, setNote] = useState('');
   const podium = useRef<HTMLDivElement>(null);
   useEffect(() => { play('win'); burst(podium.current, 26); }, []);
   const winners = ranking.filter((e) => e.rank === 1);
-  const here = view.players.filter((p) => p.connected && !p.left && !p.bot).length;
   const names = winners.map((w) => (w.id === view.you ? 'you' : plainName(view, w.id)));
   const title = !winners.length ? 'Ended early' : winners[0]!.score === 0 ? 'Nobody scored'
     : winners.length === 1 ? (winners[0]!.id === view.you ? 'You win!' : `${names[0]} wins!`)
       : winners.length === ranking.length ? 'Everyone ties!' : `${cap(names.join(' and '))} tie!`;
-  const copy = async () => {
-    const text = resultText(view, location.origin);
-    setNote((await copyText(text)) ? 'Result copied' : 'Could not copy on this browser');
-  };
   return (
     <main class="final">
       <div class="winners" ref={podium}>{winners.slice(0, 3).map((w) => <Avatar key={w.id} seat={find(view, w.id)?.seat ?? 0} size={winners.length > 1 ? 84 : 120} />)}</div>
@@ -203,16 +198,7 @@ export function Final({ view, net }: Screen) {
           ))}
         </section>
       )}
-      <footer class="actions">
-        {winners.length > 0 && <button type="button" class="button second" onClick={() => void copy()}>Copy result</button>}
-        <p class="note" role="status">{note}</p>
-        {isHost(view) ? (
-          <>
-            <button type="button" class="button" onClick={() => net.send(here < MIN ? { type: 'start', anyway: true } : { type: 'start' })}>Play again</button>
-            {here < MIN && <p class="waiting">{short(here)}</p>}
-          </>
-        ) : <p class="waiting">{nameOf(view, view.hostId ?? '')} can start another game</p>}
-      </footer>
+      <FinalActions view={view} net={net} result={winners.length ? () => resultText(view, location.origin) : null} />
     </main>
   );
 }

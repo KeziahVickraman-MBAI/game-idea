@@ -1,15 +1,26 @@
-import { render } from 'preact';
+import { render, type JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { parseCode } from '../../shared/code';
+import type { GameId } from '../../shared/games/catalogue';
+import type { Phase } from '../../shared/state';
 import { unlockAudio } from '../lib/fx';
 import { seats } from '../lib/store';
 import { reportErrors } from '../lib/oops';
 import { trackViewport } from '../lib/viewport';
 import { Answer, Guess, ModeCard } from './play';
 import { Reveal } from './reveal';
+import { Acting, CharadesFinal, Countdown, Ready, TurnOver } from './charades';
 import { Final, Join, Lobby, Paused, Scores } from './screens';
+import { useAwake } from './shell';
 import { guestHistory, useRoom } from './socket';
-import { MuteButton, Title, TopBar } from './ui';
+import { MuteButton, Title, TopBar, type Screen } from './ui';
+
+type Screens = Partial<Record<Phase, (s: Screen) => JSX.Element>>;
+/** Which screen shows each phase. A new game adds its own line here. */
+const SCREENS: Record<GameId, Screens> = {
+  sameish: { modeCard: ModeCard, answering: Answer, guessing: Guess, reveal: Reveal, scores: Scores, final: Final },
+  charades: { ready: Ready, countdown: Countdown, acting: Acting, turnOver: TurnOver, final: CharadesFinal },
+};
 
 function Message({ title, body, retry }: { title: string; body: string; retry?: () => void }) {
   return (
@@ -31,9 +42,10 @@ function App({ code }: { code: string }) {
   useEffect(() => { if (alone && guestHistory.opening) guestHistory.settle(); }, [alone]);
 
   // Phase names drive the page colour, so a mode is recognisable before anything is read.
-  const mode = view?.round && phase !== 'scores' ? view.round.mode : 'base';
+  const mode = view?.round && phase !== 'scores' ? view.round.mode : view && view.game !== 'sameish' && phase !== 'lobby' ? view.game : 'base';
   useEffect(() => { document.body.dataset.mode = mode; }, [mode]);
-  useEffect(() => scrollTo(0, 0), [phase, view?.round?.index]);
+  useEffect(() => scrollTo(0, 0), [phase, view?.step]);
+  useAwake(phase !== undefined && phase !== 'lobby' && phase !== 'final');
 
   // A blink should not flash a warning, so it waits a moment.
   const [lost, setLost] = useState(false);
@@ -52,18 +64,13 @@ function App({ code }: { code: string }) {
   if (!view) return <main class="message">{lost ? <><Title>Trying to reach the room…</Title><p>Check your signal. This keeps trying, and opens the room as soon as it can.</p><button type="button" class="button" onClick={net.retry}>Try now</button><a class="link" href="/">Back to the start</a></> : <p class="sr-only">Loading</p>}</main>;
 
   const screen = { view, net };
-  const key = `${phase}-${view.round?.index ?? ''}`;
+  const key = `${phase}-${view.step}`;
+  const Now = phase === 'lobby' ? Lobby : SCREENS[view.game][view.phase];
   return (
     <>
       {banner}
       <TopBar {...screen} />
-      {phase === 'lobby' && <Lobby key={key} {...screen} />}
-      {phase === 'modeCard' && <ModeCard key={key} {...screen} />}
-      {phase === 'answering' && <Answer key={key} {...screen} />}
-      {phase === 'guessing' && <Guess key={key} {...screen} />}
-      {phase === 'reveal' && <Reveal key={key} {...screen} />}
-      {phase === 'scores' && <Scores key={key} {...screen} />}
-      {phase === 'final' && <Final key={key} {...screen} />}
+      {Now && <Now key={key} {...screen} />}
       {view.paused && <Paused {...screen} />}
     </>
   );

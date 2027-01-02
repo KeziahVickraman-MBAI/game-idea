@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import { inGame, isBusy } from '../shared/games/index';
-import { BANK } from '../shared/prompts';
+import { CONTENT } from '../shared/prompts';
 import { CLOSE, parseMessage, PING, PONG, type RoomError, type ServerMessage } from '../shared/protocol';
 import { createRoom, endOfLife, expired, MAX_PLAYERS, nextWake, reduce, type Durations, type RoomEvent } from '../shared/room';
 import { viewFor } from '../shared/view';
@@ -221,7 +221,7 @@ class LiveRoom {
       const next = rec && step(rec);
       if (!rec || !next) return;
       const now = Date.now();
-      const result = reduce(rec.state, next.event, { now, rng: random, durations: this.o.durations, bank: BANK });
+      const result = reduce(rec.state, next.event, { now, rng: random, durations: this.o.durations, bank: CONTENT });
       if (result.error) {
         // Our copy may be a moment behind, so refuse only what the newest record refuses.
         if (await this.refresh()) continue;

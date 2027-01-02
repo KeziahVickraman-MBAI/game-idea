@@ -87,7 +87,7 @@ export function useRoom(code: string): Connection {
         if (ws === next) promote(ws);
         if (msg.type === 'view') {
           offset = Math.max(offset, msg.view.now - Date.now());
-          quiet = msg.view.phase === 'lobby' || msg.view.phase === 'final';
+          quiet = ['lobby', 'final'].includes(msg.view.phase);
           patch({ status: 'in', online: true, view: msg.view, offset });
           seats.touch(code);
         } else if (msg.type === 'welcome') seats.set(code, msg.token);

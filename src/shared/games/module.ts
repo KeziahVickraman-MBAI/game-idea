@@ -23,6 +23,10 @@ export interface GameModule {
   advance(s: RoomState, ctx: Context, metrics: string[]): void;
   /** Other times it has to act. Each must lead to a change, or the clock would spin. */
   wake(s: RoomState, d: Durations, now: number): number[];
+  /** Someone took a seat while this game is on. */
+  joined?(s: RoomState, p: Player, ctx: Context): void;
+  /** Someone gave up their seat while this game is on. Losing signal is not leaving. */
+  left?(s: RoomState, p: Player, ctx: Context): void;
   /** Whether someone has played, and so stays on the board after leaving. */
   played(s: RoomState, id: string): boolean;
   /** Everything one person may see of this game. Nothing else about it is ever sent. */

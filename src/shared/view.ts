@@ -1,8 +1,11 @@
 import type { Mode } from './prompts';
+import { CHARADES_DEFAULTS, type CharadesOptions } from './games/charades';
 import { moduleOf } from './games/index';
 import { needed } from './room';
 import type { Award, Ranked, RoundSummary } from './scoring';
-import type { Phase, RoomState } from './state';
+import { PACKS, type GameId, type Pack } from './games/catalogue';
+import { CONTENT } from './prompts';
+import { gameOf, type Phase, type RoomState } from './state';
 
 export interface PlayerView {
   id: string;
@@ -31,8 +34,36 @@ export interface RoundView {
   canUndo?: boolean;
 }
 
+export interface CharadesView {
+  style: 'act' | 'headsup';
+  /** Whose turn it is, or was while its words are shown. */
+  performer: string;
+  next: string | null;
+  turn: number;
+  total: number;
+  score: number;
+  target: number;
+  teams?: { players: string[]; score: number; turns: number }[];
+  /** At the end: the winning team, or null for a tie. */
+  winner?: number | null;
+  /** Words got so far this turn. */
+  got?: number;
+  /** Only ever on the phone that shows the word. */
+  card?: number;
+  word?: string;
+  /** Once the turn is over. */
+  words?: { text: string; got: boolean }[];
+  /** At the end, best first. */
+  turns?: { player: string; got: number }[];
+}
+
 export interface RoomView {
   code: string;
+  game: GameId;
+  step: number;
+  options: { charades: CharadesOptions };
+  /** Word packs with enough approved words to be worth choosing. */
+  packs: Pack[];
   phase: Phase;
   /** Server clock when this was sent. Clients time everything against it. */
   now: number;
@@ -45,14 +76,23 @@ export interface RoomView {
   hostId: string | null;
   players: PlayerView[];
   round?: RoundView;
+  charades?: CharadesView;
   final?: { ranking: Ranked[]; awards: Award[] };
 }
+
+/** Roughly three turns' worth. Under that, a pack would mostly repeat itself. */
+const PACK_MIN = 15;
+const PACKS_READY = PACKS.map((p) => p.id).filter((id) => CONTENT.charades.filter((w) => w.pack === id).length >= PACK_MIN);
 
 /** Everything one player may know. Nothing else about a room is ever sent. */
 export function viewFor(s: RoomState, playerId: string, now: number): RoomView {
   const game = moduleOf(s);
   return {
     code: s.code,
+    game: gameOf(s),
+    step: s.step ?? 0,
+    options: { charades: s.options?.charades ?? CHARADES_DEFAULTS },
+    packs: PACKS_READY,
     phase: s.phase,
     now,
     startedAt: s.paused ? now - s.paused.elapsed : s.startedAt,

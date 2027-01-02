@@ -14,7 +14,7 @@ export const home = (problem: string | null, canonical: string, ads: Ads | null)
     description: 'A free party game for 3 to 8 people on their own phones. Match the crowd, dodge the crowd, then hide behind a bluff. No app and no account.',
   },
   html`<section class="hero"><h1>${TAGLINE}</h1>
-<p class="lede">A party game for 3 to 8 people, each on their own phone. First you try to think like everyone else. Then you try not to.</p>
+<p class="lede">A party game for 3 to 8 people, each on their own phone. First you try to think like everyone else. Then you try not to. With two you can still play, without the Bluff rounds. On your own, three bots join in.</p>
 ${problem && Object.hasOwn(PROBLEMS, problem) ? html`<p class="notice" role="alert">${PROBLEMS[problem]}</p>` : ''}
 <div class="start"><form method="post" action="/rooms"><button class="button" type="submit">Start a room</button></form>
 <form method="get" action="/join" class="join-form"><label for="code">Got a code?</label>

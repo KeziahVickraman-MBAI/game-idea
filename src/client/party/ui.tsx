@@ -31,8 +31,16 @@ export function MuteButton() {
   );
 }
 
+/** How far through the game we are, for the dots. */
+function progressOf(v: RoomView): { what: string; index: number; total: number } | null {
+  if (v.round) return { what: 'Round', index: v.round.index, total: v.round.total };
+  if (v.charades && v.phase !== 'final') return { what: 'Turn', index: v.charades.turn - 1, total: v.charades.total };
+  return null;
+}
+
 export function TopBar({ view, net }: Screen) {
-  const r = view.round;
+  const at = progressOf(view);
+  const playing = view.phase !== 'lobby' && view.phase !== 'final';
   const [asking, setAsking] = useState<boolean | null>(null);
   const stay = useRef<HTMLButtonElement>(null);
   const leave = useRef<HTMLButtonElement>(null);
@@ -41,9 +49,9 @@ export function TopBar({ view, net }: Screen) {
   return (
     <header class="topbar">
       <p class="room-code"><span class="sr-only">Room </span>{view.code}</p>
-      {r && (
-        <p class="dots" role="img" aria-label={`Round ${r.index + 1} of ${r.total}`}>
-          {Array.from({ length: r.total }, (_, i) => <i key={i} class={i < r.index ? 'past' : i === r.index ? 'now' : ''} />)}
+      {at && (
+        <p class="dots" role="img" aria-label={`${at.what} ${at.index + 1} of ${at.total}`}>
+          {Array.from({ length: at.total }, (_, i) => <i key={i} class={i < at.index ? 'past' : i === at.index ? 'now' : ''} />)}
         </p>
       )}
       <div class="topbar-end">
@@ -51,6 +59,7 @@ export function TopBar({ view, net }: Screen) {
         {asking ? (
           <span class="leave-ask">
             <button type="button" class="small-button" onClick={() => net.send({ type: 'leave' })}>Leave</button>
+            {playing && isHost(view) && <button type="button" class="small-button" onClick={() => { net.send({ type: 'stop' }); setAsking(false); }}>End game</button>}
             <button type="button" class="small-button" ref={stay} onClick={() => setAsking(false)}>Stay</button>
           </span>
         ) : (

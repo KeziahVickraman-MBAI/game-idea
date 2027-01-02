@@ -1,12 +1,14 @@
 import type { GameId } from './games/catalogue';
-import type { Mode, Prompt, PromptBank } from './prompts';
+import type { CharadesOptions, CharadesState } from './games/charades';
+import type { Mode, Prompt, Content } from './prompts';
 import type { Answers, Guesses, RoundSummary } from './scoring';
 
 export const MAX_PLAYERS = 8;
 
 export type SameishPhase = 'modeCard' | 'answering' | 'guessing' | 'reveal' | 'scores';
 /** `final` shows one game's results. Everything else not listed above belongs to the shell. */
-export type Phase = 'lobby' | 'final' | SameishPhase;
+export type CharadesPhase = 'ready' | 'countdown' | 'acting' | 'turnOver';
+export type Phase = 'lobby' | 'final' | SameishPhase | CharadesPhase;
 
 export const DURATIONS = {
   modeCard: 3000,
@@ -27,6 +29,9 @@ export const DURATIONS = {
   /** A player who dropped this recently still holds up an early finish. */
   blink: 5000,
   expire: 24 * 3_600_000,
+  countdown: 3000,
+  acting: 45_000,
+  turnOver: 15_000,
   /** Starting again within this long of the final screen is "straight away". */
   again: 10 * 60_000,
 };
@@ -85,20 +90,25 @@ export interface RoomState {
 
   /** The game that is on, or was last on. Rooms saved before there were others were all Sameish. */
   game?: GameId;
+  /** What the host chose, by game. */
+  options?: { charades?: CharadesOptions };
   /** Sameish. Its rounds so far. */
   rounds: Round[];
+  charades?: CharadesState;
 }
 
 export interface Context {
   now: number;
   rng: () => number;
   durations: Durations;
-  bank: PromptBank;
+  bank: Content;
 }
 
 export const gameOf = (s: RoomState): GameId => s.game ?? 'sameish';
 /** The people here. Bots never count. */
 export const online = (s: RoomState): Player[] => s.players.filter((p) => p.connected && !p.left && !p.bot);
+/** Everyone with a seat, whether or not their phone is awake. */
+export const seated = (s: RoomState): Player[] => s.players.filter((p) => !p.left && !p.bot);
 export const byId = (s: RoomState, id: string): Player | undefined => s.players.find((p) => p.id === id);
 
 export function enter(s: RoomState, phase: Phase, length: number | null, ctx: Context): void {

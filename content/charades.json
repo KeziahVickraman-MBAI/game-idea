@@ -1,0 +1,12 @@
+[
+  {"id": "c001", "pack": "actions", "text": "parallel parking"},
+  {"id": "c002", "pack": "animals", "text": "a cat ignoring you"},
+  {"id": "c003", "pack": "actions", "text": "assembling furniture"},
+  {"id": "c004", "pack": "feelings", "text": "a slow wifi day"},
+  {"id": "c005", "pack": "actions", "text": "walking into a spider web"},
+  {"id": "c006", "pack": "actions", "text": "trying not to sneeze"},
+  {"id": "c007", "pack": "animals", "text": "a very proud penguin"},
+  {"id": "c008", "pack": "actions", "text": "looking for your glasses"},
+  {"id": "c009", "pack": "impossible", "text": "a haunted vending machine"},
+  {"id": "c010", "pack": "feelings", "text": "the last person at a party"}
+]

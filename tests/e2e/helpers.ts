@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 import hideBank from '../../content/hide.json' with { type: 'json' };
@@ -113,4 +114,40 @@ export async function playRounds({ from = 0, watchReveal = false, at = async () 
 export async function closeAll(seats: Seat[]): Promise<void> {
   await Promise.all(seats.map((s) => s.context.close()));
   for (const s of seats) expect(problems.get(s.page) ?? [], s.name).toEqual([]);
+}
+
+export async function clean(page: Page, where: string): Promise<void> {
+  // Entrance animations fade things in, which reads as low contrast halfway through.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target} ${n.failureSummary}`).join(' | ')}`), where).toEqual([]);
+}
+
+/** No sideways scroll, no control under 44px, no input text under 16px. */
+export async function fits(page: Page, where: string): Promise<void> {
+  const bad = await page.evaluate(() => {
+    const out: string[] = [];
+    const root = document.documentElement;
+    if (root.scrollWidth > root.clientWidth) out.push(`scrolls sideways: ${root.scrollWidth} > ${root.clientWidth}`);
+    for (const el of document.querySelectorAll<HTMLElement>('button, a[href], input')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || el.closest('.sr-only, .skip')) continue;
+      // offset sizes ignore entrance animations, which briefly scale things.
+      if (el.offsetWidth < 44 || el.offsetHeight < 44) out.push(`small target ${el.textContent || el.id} ${el.offsetWidth}x${el.offsetHeight}`);
+      if (r.right > root.clientWidth + 1 || r.left < -1) out.push(`off screen ${el.textContent}`);
+      if (el.matches('input') && parseFloat(getComputedStyle(el).fontSize) < 16) out.push('small input text');
+    }
+    for (const el of document.querySelectorAll<HTMLElement>('.group-label, .slip span, .face b, .quote, .who, .person-name, .crowd-name, .guess-text, h1')) {
+      if (!el.closest('.sr-only') && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') out.push(`clipped ${el.className} ${el.textContent}`);
+    }
+    return out;
+  });
+  expect(bad, where).toEqual([]);
+}
+
+/** In a one-game room's lobby, changes which game it is. */
+export async function pickGame(host: Seat, name: string): Promise<void> {
+  await host.page.getByRole('button', { name: 'Change' }).click();
+  await host.page.getByText(name, { exact: true }).last().click();
+  await expect(host.page.locator('.picked h2')).toHaveText(name);
 }

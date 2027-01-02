@@ -1,4 +1,4 @@
-import { BANK } from '../../src/shared/prompts';
+import { CONTENT, type Content } from '../../src/shared/prompts';
 import type { Intent } from '../../src/shared/protocol';
 import { createRoom, DURATIONS, nextWake, reduce, type RoomEvent, type RoomState } from '../../src/shared/room';
 import { viewFor, type RoomView } from '../../src/shared/view';
@@ -8,6 +8,7 @@ export class Sim {
   now = 1_000_000;
   state: RoomState = createRoom('BCDF', this.now);
   metrics: string[] = [];
+  bank: Content = CONTENT;
   private seed: number;
   constructor(players = 0, seed = 7) {
     this.seed = seed;
@@ -18,7 +19,7 @@ export class Sim {
     return this.seed / 2147483647;
   };
   send(event: RoomEvent): string | undefined {
-    const r = reduce(this.state, event, { now: this.now, rng: this.rng, durations: DURATIONS, bank: BANK });
+    const r = reduce(this.state, event, { now: this.now, rng: this.rng, durations: DURATIONS, bank: this.bank });
     this.state = r.state;
     this.metrics.push(...r.metrics);
     return r.error;

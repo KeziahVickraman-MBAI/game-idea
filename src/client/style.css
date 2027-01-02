@@ -14,6 +14,7 @@
   --sun: #ffc824;
   --mint: #25d3a6;
   --violet: #6335e0;
+  --sky: #5fb8ff;
   --flood: var(--rose);
   --on: var(--ink);
   --veil: rgb(26 16 54 / 0.12);
@@ -38,6 +39,7 @@ h1:focus { outline: none; }
 .game[data-mode='match'] { --flood: var(--sun); }
 .game[data-mode='hide'] { --flood: var(--mint); }
 .game[data-mode='bluff'] { --flood: var(--violet); --on: var(--paper); --veil: rgb(255 255 255 / 0.16); }
+.game[data-mode='charades'] { --flood: var(--sky); }
 .game[data-mode='bluff'] :focus-visible { outline-color: var(--paper); }
 #app { display: flex; flex-direction: column; min-height: var(--screen, 100dvh); max-width: 560px; margin: 0 auto; padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
 .game main { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 4px 0 calc(16px + env(safe-area-inset-bottom)); min-width: 0; }
@@ -70,6 +72,8 @@ h1:focus { outline: none; }
 .dots .now { width: 24px; border-radius: 5px; background: var(--on); }
 .topbar-end, .leave-ask { display: flex; align-items: center; gap: 4px; }
 .leave-ask .small-button { padding: 6px 10px; }
+.topbar:has(.leave-ask) .room-code { display: none; }
+.topbar:has(.leave-ask) .topbar-end { margin-left: auto; }
 .topbar:has(.leave-ask) .dots { display: none; }
 
 .avatar { flex: none; display: block; overflow: visible; color: var(--ink); }
@@ -253,9 +257,61 @@ label { font-weight: 800; }
 .overlay-card h2 { font-size: 2rem; }
 .overlay-card .button.second { background: var(--ink); color: var(--paper); }
 
+/* ---------- Shell: choices, picked game, big moments ---------- */
+.game-art { display: block; flex: none; }
+.choices { margin: 0; gap: 0; }
+.choices legend { margin-bottom: 6px; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 6px 16px; border-radius: 22px; background: var(--veil); font-weight: 800; cursor: pointer; transition: transform 0.12s; }
+.pill:active { transform: scale(0.96); }
+.pill.on { background: var(--ink); color: var(--paper); }
+.pill:focus-within:has(:focus-visible) { outline: 4px solid var(--on); outline-offset: 3px; }
+.picked { display: grid; gap: 14px; padding: 16px; border-radius: 26px; background: rgb(255 255 255 / 0.35); }
+.picked-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.picked-head p, .choice-about { font-weight: 600; line-height: 1.3; }
+.turn-card { align-items: center; text-align: center; gap: 12px; padding-top: 3vh; }
+.turn-card .timer, .turn-card .actions { width: 100%; }
+.standing { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; font-weight: 700; text-align: center; }
+.standing:not(:has(.side)) { display: block; }
+.standing strong { font: 400 1.375rem/1 var(--display); }
+.side { display: inline-flex; align-items: baseline; gap: 8px; padding: 8px 14px; border-radius: 14px; color: var(--ink); }
+.side-0 { background: var(--sun); } .side-1 { background: #d5c4ff; }
+
+/* ---------- Charades ---------- */
+.countdown { justify-content: center; }
+.big-count { font: 400 clamp(9rem, 50vw, 16rem)/0.9 var(--display); animation: slam 0.35s var(--pop) backwards; }
+.game main.acting { gap: 10px; }
+.big-word { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; text-align: center; overflow: hidden; }
+.acting .big-word { flex: 1 0 200px; border-radius: 26px; background: var(--paper); padding: 8px 14px; }
+.game .big-word h1 { max-width: 100%; line-height: 1; overflow-wrap: normal; padding-bottom: 0.08em; }
+.marks { display: grid; grid-template-columns: 2fr 3fr; gap: 10px; }
+.marks button { min-height: 92px; border: 0; border-radius: 26px; font: 400 1.75rem/1 var(--display); transition: transform 0.1s; }
+.marks button:active { transform: scale(0.96); }
+.mark-pass { background: var(--veil); color: inherit; }
+.mark-got { background: var(--ink); color: var(--paper); }
+.got-count { font-weight: 800; }
+.got-count strong { display: block; font: 400 5rem/1 var(--display); }
+.turn-over { gap: 14px; }
+.game .turn-over h1 { text-align: center; }
+.word-list { list-style: none; padding: 0; display: grid; gap: 8px; }
+.word-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 8px 6px 16px; border-radius: 18px; background: var(--veil); font: 400 1.1875rem/1.15 var(--display); }
+.word-list li span { min-width: 0; }
+.word-list li.got { background: var(--paper); }
+.word-list .small-button, .word-list b { flex: none; min-width: 84px; text-align: center; font: 800 1rem/1 var(--text); }
+.word-list .got .small-button { background: var(--ink); color: var(--paper); }
+/* On a forehead the phone is sideways, so everything turns with it. */
+.game main.headsup { position: fixed; inset: 0; z-index: 10; max-width: none; padding: 0; background: var(--sun); color: var(--ink); }
+.turned { position: absolute; top: 50%; left: 50%; width: var(--screen, 100dvh); height: 100vw; transform: translate(-50%, -50%) rotate(90deg); display: flex; flex-direction: column; padding: 10px max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
+.turned-clock { position: absolute; top: 10px; right: 24px; font: 400 2rem/1 var(--display); }
+.turned .marks { grid-template-columns: 1fr 1fr; }
+.turned .marks button { min-height: 76px; }
+@media (orientation: landscape) { .turned { width: 100%; height: 100%; transform: translate(-50%, -50%); } }
+/* A short screen gives the word what room there is. */
+@media (max-height: 560px) { .acting .standing, .acting .mode-tag { display: none; } .acting .big-word { flex-basis: 90px; } .marks button { min-height: 64px; } }
+
 /* With a keyboard open, keep only the clock, the prompt and the box. iOS overlays the page,
    so a script sets the attribute. Android shrinks the page, so the media query is enough. */
-[data-keyboard] .topbar, [data-keyboard] .answer .mode-tag, [data-keyboard] .answer .locked { display: none; }
+[data-keyboard] .topbar, [data-keyboard] .answer .mode-tag, [data-keyboard] .answer .locked, [data-keyboard] .join .big-code, [data-keyboard] .corner { display: none; }
 [data-keyboard] .game .prompt { font-size: 1.5rem; }
 [data-keyboard] .game main { gap: 8px; }
 /* Eight players on a short phone: names and who has locked in all stay on screen. */
@@ -267,7 +323,20 @@ label { font-weight: 800; }
 @media (max-height: 430px) {
   .game:has(.answer) .topbar, .answer .mode-tag, .answer .locked { display: none; }
   .game .prompt { font-size: 1.5rem; }
-  .game main.answer { gap: 8px; }
+  .game main.answer, .game main.join { gap: 8px; }
+  .join .big-code, .game:has(.join) .corner { display: none; }
+  .game .join h1 { font-size: 1.5rem; }
+}
+
+/* Sideways, or a tall keyboard: the box and its button share a row. */
+@media (max-height: 260px) {
+  .game .prompt { font-size: 1.125rem; }
+  .answer .timer-number { font-size: 1.25rem; }
+  .game .join h1 { display: none; }
+  .join form, .answer form { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+  .join form label, .join form .notice, .answer form .sr-only { grid-column: 1 / -1; }
+  .join form .button, .answer form .button { width: auto; min-height: 52px; font-size: 1.0625rem; }
+  .game input { min-height: 52px; font-size: 1.125rem; }
 }
 
 .bit { position: fixed; z-index: 15; width: 16px; height: 16px; pointer-events: none; }

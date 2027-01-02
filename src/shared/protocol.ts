@@ -1,5 +1,7 @@
 import * as v from 'valibot';
 import { MAX_ANSWER, textLength } from './clean';
+import { GAME_IDS, PACKS } from './games/catalogue';
+import { charadesIntents } from './games/charades';
 
 const round = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(6));
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(24));
@@ -18,6 +20,19 @@ const intents = [
   v.strictObject({ type: v.literal('next'), round }),
   v.strictObject({ type: v.literal('merge'), round, a: id, b: id }),
   v.strictObject({ type: v.literal('undo'), round }),
+  /** What the host picks before a game. Anything left out stays as it is. */
+  v.strictObject({
+    type: v.literal('set'),
+    game: v.optional(v.picklist(GAME_IDS)),
+    style: v.optional(v.picklist(['act', 'headsup'])),
+    teams: v.optional(v.boolean()),
+    pack: v.optional(v.picklist(['all', ...PACKS.map((p) => p.id)])),
+  }),
+  /** Back to picking a game. */
+  v.strictObject({ type: v.literal('lobby') }),
+  /** The host ends the game that is on. */
+  v.strictObject({ type: v.literal('stop') }),
+  ...charadesIntents,
   v.strictObject({ type: v.literal('kick'), playerId: id }),
   v.strictObject({ type: v.literal('leave') }),
   v.strictObject({ type: v.literal('end') }),
@@ -49,7 +64,7 @@ export function parseMessage(raw: string): ClientMessage | null {
 }
 
 export type RoomError =
-  | 'notHost' | 'needPlayers' | 'wrongPhase' | 'stale' | 'invalid' | 'paused' | 'full' | 'badName';
+  | 'notHost' | 'notYours' | 'needPlayers' | 'wrongPhase' | 'stale' | 'invalid' | 'paused' | 'full' | 'badName';
 
 export type ServerMessage =
   | { type: 'needJoin'; full: boolean; playing: boolean; players: number }
