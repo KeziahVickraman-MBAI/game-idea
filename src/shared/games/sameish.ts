@@ -3,6 +3,7 @@ import { cleanText, uniqueName } from '../clean';
 import type { Mode, Prompt } from '../prompts';
 import type { Intent, RoomError } from '../protocol';
 import { revealLength } from '../reveal';
+import { nightOn, type Fact } from '../night';
 import { awards, guessTargets, MIN_BLUFF, rank, scoreBluff, scoreHide, scoreMatch, type RoundSummary } from '../scoring';
 import { byId, enter, MAX_PLAYERS, online, shuffle, type Context, type Durations, type Player, type RoomState, type Round } from '../state';
 import type { RoomView } from '../view';
@@ -10,15 +11,26 @@ import { GAMES } from './catalogue';
 import type { GameModule } from './module';
 
 export const ROUND_MODES: readonly Mode[] = ['match', 'hide', 'match', 'bluff', 'match', 'hide', 'bluff'];
+/** The shorter game inside a night. */
+export const NIGHT_MODES: readonly Mode[] = ['match', 'hide', 'bluff', 'match'];
 /** What a game started with fewer than 3 plays instead, while there are too few to guess who wrote what. */
 const SMALL_MODES: readonly Mode[] = ['match', 'hide', 'match', 'hide', 'match', 'hide', 'match'];
 
 const MIN = GAMES.sameish.min;
 const isSmall = (s: RoomState): boolean => (s.needs ?? MIN) < MIN;
 const current = (s: RoomState): Round | undefined => s.rounds.at(-1);
+/** Which rounds this game has. Rooms saved before there was a choice all had seven. */
+const roundsOf = (s: RoomState): readonly Mode[] => s.modes ?? ROUND_MODES;
 const takesInput = (s: RoomState): boolean => s.phase === 'answering' || s.phase === 'guessing';
 
 function start(s: RoomState, ctx: Context, metrics: string[]): void {
+  if (nightOn(s)) {
+    // A game inside a night says nothing about whether groups play Sameish again, so it is counted apart.
+    s.modes = [...NIGHT_MODES];
+    s.rounds = [];
+    return beginRound(s, ctx);
+  }
+  delete s.modes;
   // Small games are mostly someone trying it out, so they stay out of the numbers that judge it.
   metrics.push(isSmall(s) ? 'small_games_started' : 'games_started');
   if (s.phase === 'final' && !isSmall(s)) metrics.push('games_replayed');
@@ -141,10 +153,10 @@ function advance(s: RoomState, ctx: Context, metrics: string[]) {
       enter(s, 'scores', d.scores, ctx);
       break;
     case 'scores':
-      if (s.rounds.length < ROUND_MODES.length) beginRound(s, ctx);
+      if (s.rounds.length < roundsOf(s).length) beginRound(s, ctx);
       else {
         enter(s, 'final', null, ctx);
-        if (isSmall(s)) break;
+        if (isSmall(s) || nightOn(s)) break;
         metrics.push('games_finished');
         s.completedAt = ctx.now;
         if (!s.counted.finished) metrics.push('rooms_finished');
@@ -173,13 +185,13 @@ function beginRound(s: RoomState, ctx: Context) {
   const index = s.rounds.length;
   const dealt = s.players.filter((p) => !p.left && (p.connected || ctx.now - p.disconnectedAt < ctx.durations.blink));
   const people = dealt.filter((p) => !p.bot);
-  const mode = (isSmall(s) && people.length < MIN_BLUFF ? SMALL_MODES : ROUND_MODES)[index]!;
+  const mode = (isSmall(s) && people.length < MIN_BLUFF ? SMALL_MODES : roundsOf(s))[index]!;
   // Bluff is about the people in the room, so bots sit it out.
   const participants = shuffle((mode === 'bluff' ? people : dealt).map((p) => p.id), ctx.rng);
   const prompt = choosePrompt(s, mode, participants.length, ctx);
   s.usedPrompts.push(prompt.id);
   s.rounds.push({
-    mode, prompt, participants, double: index === ROUND_MODES.length - 1,
+    mode, prompt, participants, double: index === roundsOf(s).length - 1,
     answers: {}, circle: [], guesses: {}, merges: [], result: null,
   });
   enter(s, 'modeCard', ctx.durations.modeCard, ctx);
@@ -224,7 +236,7 @@ function view(s: RoomState, me: string): Partial<RoomView> {
   const active = s.phase === 'guessing' ? seats.filter((id) => r.circle.includes(id)) : seats;
   const round: NonNullable<RoomView['round']> = {
     index: s.rounds.length - 1,
-    total: ROUND_MODES.length,
+    total: roundsOf(s).length,
     mode: r.mode,
     double: r.double,
     participants: seats,
@@ -252,6 +264,26 @@ function points(s: RoomState, id: string): number {
   return scored.reduce((sum, r) => sum + (r.result?.points[id] ?? 0), 0);
 }
 
+/** Whose answer each person shared most, when there is one clear winner. */
+function facts(s: RoomState): Fact[] {
+  const shared = new Map<string, Map<string, number>>();
+  for (const r of s.rounds) {
+    if (r.result?.mode !== 'match') continue;
+    for (const g of r.result.groups) {
+      for (const a of g.members) for (const b of g.members) {
+        if (a.playerId === b.playerId) continue;
+        const mine = shared.get(a.playerId) ?? new Map<string, number>();
+        shared.set(a.playerId, mine.set(b.playerId, (mine.get(b.playerId) ?? 0) + 1));
+      }
+    }
+  }
+  return [...shared].flatMap(([id, others]) => {
+    const [top, second] = [...others].sort((x, y) => y[1] - x[1]);
+    const name = byId(s, id)?.name;
+    return name && top && top[1] >= 2 && top[1] > (second?.[1] ?? 0) ? [{ text: `Who matched with ${name} ${top[1] === 2 ? 'twice' : `${top[1]} times`}?`, answer: top[0] }] : [];
+  });
+}
+
 export const sameish: GameModule = {
   id: 'sameish',
   phases: ['modeCard', 'answering', 'guessing', 'reveal', 'scores'],
@@ -272,5 +304,8 @@ export const sameish: GameModule = {
   },
   played: (s, id) => s.rounds.some((r) => r.participants.includes(id)),
   view,
+  highlights: (s) => awards(s.rounds.flatMap((r) => (r.result ? [r.result] : []))).filter((a) => a.kind === 'inSync')
+    .map((a) => ({ title: 'Most in sync', text: `Matched ${a.value} ${a.value === 1 ? 'time' : 'times'}`, who: a.players, rank: a.value })),
+  facts,
   score: points,
 };

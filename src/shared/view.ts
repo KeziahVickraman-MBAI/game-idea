@@ -2,7 +2,8 @@ import type { Mode } from './prompts';
 import { CHARADES_DEFAULTS, type CharadesOptions } from './games/charades';
 import type { CrackResult } from './games/crackit';
 import { DEEP_ROUNDS } from './games/deep';
-import { moduleOf } from './games/index';
+import { inGame, moduleOf } from './games/index';
+import { nightView, type BonusView, type Highlight, type NightView } from './night';
 import { needed } from './room';
 import type { Award, Ranked, RoundSummary } from './scoring';
 import { PACKS, type GameId, type GroupId, type Pack } from './games/catalogue';
@@ -96,6 +97,8 @@ export interface DeepView {
   guessed?: string[];
   yourGuess?: string;
   guesses?: { by: string; text: string }[];
+  /** The speaker may keep a few words for later. Nobody else is told. */
+  canKeep?: true;
   /** Who has voted, never how. */
   voted?: string[];
   yourVote?: boolean;
@@ -121,6 +124,12 @@ export interface RoomView {
   hostId: string | null;
   players: PlayerView[];
   round?: RoundView;
+  /** Set when this room is for a whole night. */
+  night: NightView | null;
+  /** Your own kept words, which you can take back. */
+  notes: { id: number; text: string }[];
+  bonus?: BonusView;
+  recap?: { items: Highlight[]; games: GameId[] };
   charades?: CharadesView;
   crack?: CrackView;
   deep?: DeepView;
@@ -151,6 +160,7 @@ export function viewFor(s: RoomState, playerId: string, now: number): RoomView {
     players: s.players.map((p) => ({
       id: p.id, name: p.name, seat: p.seat, connected: p.connected, left: p.left, score: game.score(s, p.id), ...(p.bot ? { bot: true as const } : {}),
     })),
-    ...(s.phase === 'lobby' ? {} : game.view(s, playerId)),
+    ...nightView(s, playerId),
+    ...(inGame(s) || s.phase === 'final' ? game.view(s, playerId) : {}),
   };
 }

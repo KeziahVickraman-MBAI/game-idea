@@ -1,11 +1,12 @@
 import * as v from 'valibot';
 import { MAX_ANSWER, textLength } from './clean';
-import { GAME_IDS, GROUPS, PACKS, type GameId } from './games/catalogue';
+import { GAME_IDS, GROUPS, MOODS, NIGHT_LENGTHS, PACKS, type GameId } from './games/catalogue';
 import { charadesIntents } from './games/charades';
 import { crackIntents } from './games/crackit';
 import { deepIntents } from './games/deep';
 
 const round = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(6));
+const step = v.pipe(v.number(), v.integer(), v.minValue(0));
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(24));
 
 const intents = [
@@ -25,6 +26,9 @@ const intents = [
   /** What the host picks before a game. Anything left out stays as it is. */
   v.strictObject({
     type: v.literal('set'),
+    night: v.optional(v.boolean()),
+    mood: v.optional(v.picklist(MOODS.map((m) => m.id))),
+    minutes: v.optional(v.picklist(NIGHT_LENGTHS)),
     game: v.optional(v.picklist(GAME_IDS)),
     style: v.optional(v.picklist(['act', 'headsup'])),
     teams: v.optional(v.boolean()),
@@ -32,6 +36,15 @@ const intents = [
     rounds: v.optional(v.picklist([1, 2, 3])),
     pack: v.optional(v.picklist(['all', ...PACKS.map((p) => p.id)])),
   }),
+  /** The host's own line-up. */
+  v.strictObject({ type: v.literal('lineup'), slots: v.pipe(v.array(v.picklist(GAME_IDS)), v.minLength(1), v.maxLength(8)) }),
+  /** From one game's results, or a bonus answer, to whatever is next. */
+  v.strictObject({ type: v.literal('night.next'), step }),
+  v.strictObject({ type: v.literal('night.skip'), step }),
+  v.strictObject({ type: v.literal('night.end'), step }),
+  v.strictObject({ type: v.literal('bonus.pick'), step, player: id }),
+  /** Takes back words kept in Deep. */
+  v.strictObject({ type: v.literal('note.forget'), note: step }),
   /** Back to picking a game. */
   v.strictObject({ type: v.literal('lobby') }),
   /** The host ends the game that is on. */

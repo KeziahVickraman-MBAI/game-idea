@@ -1,5 +1,6 @@
 import type { Intent, RoomError } from '../protocol';
 import type { Context, Durations, Phase, Player, RoomState } from '../state';
+import type { Fact } from '../night';
 import type { RoomView } from '../view';
 import type { GameId } from './catalogue';
 
@@ -34,6 +35,12 @@ export interface GameModule {
   /** Everything one person may see of this game. Nothing else about it is ever sent. */
   view(s: RoomState, me: string): Partial<RoomView>;
   score(s: RoomState, id: string): number;
+  /** The host ended it partway. Counts what had been done so far. */
+  stopped?(s: RoomState): void;
+  /** Moments for the recap. Higher `rank` wins when a game is played twice. */
+  highlights?(s: RoomState): { title: string; text: string; who: string[]; rank: number }[];
+  /** Things a later bonus question could ask, each with one right answer. */
+  facts?(s: RoomState): Fact[];
   /** Deletes what must not outlive the game. */
   close?(s: RoomState): void;
   /** Whether it holds private words someone typed, which an abandoned room must not keep for long. */

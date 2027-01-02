@@ -202,5 +202,21 @@ export const charades: GameModule = {
   },
   played: (s, id) => s.charades?.done.some((t) => t.player === id) ?? false,
   view,
+  stopped(s) {
+    const c = s.charades!;
+    if (s.phase === 'acting') c.done.push({ player: c.order.shift()!, words: c.words });
+  },
+  highlights(s) {
+    const best = s.charades!.done.map((t) => ({ who: t.player, got: wordsGot(t.words) })).sort((a, b) => b.got - a.got)[0];
+    if (!best?.got) return [];
+    const tied = s.charades!.done.filter((t) => wordsGot(t.words) === best.got).map((t) => t.player);
+    return [{ title: 'Best charades run', text: `${best.got} ${best.got === 1 ? 'word' : 'words'} in one turn`, who: tied.slice(0, 3), rank: best.got }];
+  },
+  facts(s) {
+    const c = s.charades!;
+    const verb = c.style === 'act' ? 'acted out' : 'guessed';
+    // One word somebody got, and whose turn it was.
+    return c.done.flatMap((t) => t.words.filter((w) => w.got).slice(0, 1).map((w) => ({ text: `Who ${verb} “${w.text}”?`, answer: t.player })));
+  },
   score: (s, id) => (s.charades ? gotBy(s, s.charades, id) : 0),
 };

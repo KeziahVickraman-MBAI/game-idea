@@ -1,7 +1,10 @@
 import { cleanName, uniqueName } from './clean';
-import { GAMES } from './games/catalogue';
+import { GAMES, type GameId } from './games/catalogue';
 import { CHARADES_DEFAULTS } from './games/charades';
 import { inGame, moduleOf } from './games/index';
+import {
+  bonusStep, bonusWake, clearGames, forget, goodbye, nightOn, nightRunning, noNight, onward, pick, refreshLineup, remember, setLineup, toBridge, toRecap,
+} from './night';
 import type { Intent, RoomError } from './protocol';
 import { byId, enter, gameOf, MAX_PLAYERS, online, seated, type Context, type Durations, type Player, type RoomState } from './state';
 
@@ -21,8 +24,12 @@ export type RoomEvent =
 
 export interface Reduced { state: RoomState; changed: boolean; metrics: string[]; error?: RoomError }
 
-export function createRoom(code: string, now: number): RoomState {
+/** What the home page asked for. Nothing means a room for Sameish, as it always did. */
+export interface RoomPlan { night?: boolean; game?: GameId }
+
+export function createRoom(code: string, now: number, plan: RoomPlan = {}): RoomState {
   return {
+    ...(plan.night ? { night: noNight(true) } : {}), ...(plan.game ? { game: plan.game } : {}),
     code, lastActivity: now, phase: 'lobby', startedAt: now, endsAt: null, paused: null,
     hostId: null, players: [], rounds: [], usedPrompts: [], founderId: null, founderAway: false, counted: {}, completedAt: null,
   };
@@ -41,7 +48,12 @@ export function reduce(old: RoomState, event: RoomEvent, ctx: Context): Reduced 
   // One event can trigger several steps, such as a resume that also ends the phase.
   let steps = 0;
   while (steps < 20 && settle(s, ctx, metrics)) steps++;
-  if (s.phase === 'final' && old.phase !== 'final') moduleOf(s).close?.(s);
+  if (s.phase === 'final' && old.phase !== 'final') {
+    remember(s);
+    moduleOf(s).close?.(s);
+  }
+  if (event.type !== 'tick') refreshLineup(s);
+  if (s.phase === 'recap' && old.phase !== 'recap') metrics.push('nights_finished');
   return { state: s, changed: event.type !== 'tick' || steps > 0, metrics };
 }
 
@@ -58,6 +70,8 @@ function apply(s: RoomState, event: RoomEvent, ctx: Context, metrics: string[]):
       // Most likely back from sharing the link, so the lobby is theirs again.
       if (s.phase === 'lobby' && s.founderId === p.id && s.founderAway) s.hostId = p.id;
       if (s.founderId === p.id) s.founderAway = false;
+      // Phones sleep during a long night. It is still theirs to run.
+      if (nightRunning(s) && s.night!.leader === p.id) s.hostId = p.id;
       return;
     }
     case 'disconnect': {
@@ -98,12 +112,12 @@ function join(s: RoomState, e: RoomEvent & { type: 'join' }, ctx: Context, metri
 
 /** Players who have scored stay on the board. Anyone else disappears. */
 function remove(s: RoomState, p: Player, ctx: Context) {
+  // Gone first, so nothing that follows can deal them back in.
+  Object.assign(p, { left: true, connected: false });
   if (inGame(s)) moduleOf(s).left?.(s, p, ctx);
-  if (s.phase !== 'lobby' && moduleOf(s).played(s, p.id)) {
-    Object.assign(p, { left: true, connected: false });
-  } else {
-    s.players = s.players.filter((x) => x !== p);
-  }
+  // Only a game that is on, or its results, still has a board to stay on.
+  if (!((inGame(s) || s.phase === 'final') && moduleOf(s).played(s, p.id))) s.players = s.players.filter((x) => x !== p);
+  goodbye(s, p.id, ctx);
   if (s.founderId === p.id) s.founderId = null;
   if (s.hostId === p.id) s.hostId = longestConnected(s)?.id ?? null;
 }
@@ -117,38 +131,88 @@ function intent(s: RoomState, id: string, i: Intent, ctx: Context, metrics: stri
   const host = s.hostId === id;
 
   switch (i.type) {
-    case 'set':
+    case 'set': {
       if (!host) return 'notHost';
-      if (inGame(s)) return 'wrongPhase';
-      if (i.game && i.game !== gameOf(s)) {
-        // Another game's results have no place on the next one's screens.
-        s.game = i.game;
-        if (s.phase === 'final') toLobby(s, ctx);
-      }
-      s.options = { ...s.options, ...defined({ group: i.group, rounds: i.rounds }), charades: { ...CHARADES_DEFAULTS, ...s.options?.charades, ...defined({ style: i.style, teams: i.teams, pack: i.pack }) } };
+      const running = nightRunning(s);
+      if (inGame(s) || (running && s.phase !== 'bridge')) return 'wrongPhase';
+      const { game, night, mood, minutes, style, teams, pack, group, rounds } = i;
+      // Once the night is going, only how the next game is played is still open.
+      if (running && (game ?? night ?? mood ?? minutes ?? group) !== undefined) return 'wrongPhase';
+      if (s.phase === 'final' || s.phase === 'recap') toLobby(s, ctx);
+      if (game) s.game = game;
+      if (night !== undefined) s.night = { ...(s.night ?? noNight(night)), on: night };
+      if (s.night && (mood || minutes || group)) Object.assign(s.night, defined({ mood, minutes }), { edited: false });
+      s.options = { ...s.options, ...defined({ group, rounds }), charades: { ...CHARADES_DEFAULTS, ...s.options?.charades, ...defined({ style, teams, pack }) } };
+      return;
+    }
+
+    case 'lineup':
+      if (!host) return 'notHost';
+      if (s.phase !== 'lobby' || !nightOn(s)) return 'wrongPhase';
+      setLineup(s, i.slots);
       return;
 
     case 'start': {
       if (!host) return 'notHost';
-      if (inGame(s)) return 'wrongPhase';
+      if (inGame(s) || (nightOn(s) && s.phase !== 'lobby' && s.phase !== 'bridge')) return 'wrongPhase';
+      if (nightOn(s) && s.phase === 'lobby') {
+        if (online(s).length < 2 || !s.night!.lineup.length) return 'needPlayers';
+        Object.assign(s.night!, { at: 0, leader: id, highlights: [], facts: [] });
+        metrics.push('nights_started');
+        toBridge(s, ctx);
+        return;
+      }
       const { min } = GAMES[gameOf(s)];
       // Only Sameish has a smaller version, with bots for company.
-      if (online(s).length < min && !(i.anyway && gameOf(s) === 'sameish')) return 'needPlayers';
+      if (online(s).length < min && !(i.anyway && gameOf(s) === 'sameish' && !nightOn(s))) return 'needPlayers';
       s.needs = Math.min(min, online(s).length);
       s.players = s.players.filter((p) => !p.left && !p.bot);
+      if (gameOf(s) !== 'sameish' || nightOn(s)) metrics.push(`${nightOn(s) ? 'night_' : ''}${gameOf(s)}_started`);
       moduleOf(s).start(s, ctx, metrics);
       return;
     }
 
+    case 'night.next':
+      if (!host) return 'notHost';
+      if (i.step !== s.step) return 'stale';
+      if (!nightOn(s) || (s.phase !== 'final' && s.phase !== 'bonusReveal')) return 'wrongPhase';
+      onward(s, ctx);
+      return;
+
+    case 'night.skip':
+      if (!host) return 'notHost';
+      if (i.step !== s.step) return 'stale';
+      if (s.phase !== 'bridge') return 'wrongPhase';
+      s.night!.at++;
+      toBridge(s, ctx);
+      return;
+
+    case 'night.end':
+      if (!host) return 'notHost';
+      if (i.step !== s.step) return 'stale';
+      if (s.phase !== 'bridge' && !(s.phase === 'final' && nightOn(s))) return 'wrongPhase';
+      if (s.phase === 'final') s.night!.at++;
+      toRecap(s, ctx);
+      return;
+
+    case 'bonus.pick':
+      if (i.step !== s.step) return 'stale';
+      if (s.phase !== 'bonus') return 'wrongPhase';
+      return pick(s, me, i.player) ? undefined : 'invalid';
+
+    case 'note.forget':
+      return forget(s, id, i.note, ctx) ? undefined : 'invalid';
+
     case 'lobby':
       if (!host) return 'notHost';
-      if (s.phase !== 'final') return 'wrongPhase';
+      if (s.phase !== 'recap' && (s.phase !== 'final' || nightOn(s))) return 'wrongPhase';
       toLobby(s, ctx);
       return;
 
     case 'stop':
       if (!host) return 'notHost';
       if (!inGame(s)) return 'wrongPhase';
+      moduleOf(s).stopped?.(s);
       s.paused = null;
       enter(s, 'final', null, ctx);
       return;
@@ -180,11 +244,10 @@ function intent(s: RoomState, id: string, i: Intent, ctx: Context, metrics: stri
 
 /** Back to choosing, with the same people. Whoever left is gone for good. */
 function toLobby(s: RoomState, ctx: Context) {
-  s.players = s.players.filter((p) => !p.left && !p.bot);
-  s.rounds = [];
-  delete s.charades;
-  delete s.crack;
-  delete s.deep;
+  clearGames(s);
+  delete s.bonus;
+  delete s.notes;
+  if (s.night) s.night = { ...s.night, at: 0, leader: null, highlights: [], facts: [] };
   enter(s, 'lobby', null, ctx);
 }
 
@@ -203,6 +266,7 @@ function settle(s: RoomState, ctx: Context, metrics: string[]): boolean {
       return true;
     }
   }
+  if (bonusStep(s, ctx)) return true;
   if (!inGame(s)) return false;
 
   // Somebody's phone may be asleep, but somebody has to be there.
@@ -237,6 +301,7 @@ export function nextWake(s: RoomState, d: Durations, now: number): number {
   const times = [endOfLife(s, d)];
   const host = s.hostId ? byId(s, s.hostId) : undefined;
   if (host && !host.connected && online(s).length) times.push(host.disconnectedAt + d.handover);
+  times.push(...bonusWake(s, d, now));
   if (inGame(s) && !s.paused) {
     const cut = moduleOf(s).cutoff(s, d);
     if (cut !== null) times.push(cut);
@@ -247,5 +312,5 @@ export function nextWake(s: RoomState, d: Durations, now: number): number {
 
 /** When the room is deleted, unless someone does something first. */
 export const endOfLife = (s: RoomState, d: Durations): number =>
-  s.lastActivity + (moduleOf(s).holdsText?.(s) ? Math.min(d.expirePrivate, d.expire) : s.players.length || s.rounds.length ? d.expire : d.unused);
+  s.lastActivity + (s.notes?.length || moduleOf(s).holdsText?.(s) ? Math.min(d.expirePrivate, d.expire) : s.players.length || s.rounds.length ? d.expire : d.unused);
 export const expired = (s: RoomState, now: number, d: Durations): boolean => now >= endOfLife(s, d);

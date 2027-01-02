@@ -195,5 +195,10 @@ export const crackit: GameModule = {
   },
   played: (s, id) => id in (s.crack?.hands ?? {}) && byId(s, id) !== undefined,
   view,
+  highlights(s) {
+    const { results } = s.crack!;
+    const solved = results.filter((r) => r === 'solved').length;
+    return results.length ? [{ title: 'Crack It', text: solved === SIZES.length ? 'Cracked all three' : `${solved} of ${SIZES.length} cracked`, who: [], rank: solved }] : [];
+  },
   score: () => 0,
 };

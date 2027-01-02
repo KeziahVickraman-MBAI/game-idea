@@ -239,6 +239,18 @@ describe('deep levels', () => {
 });
 
 describe('deep when people come and go', () => {
+  it('does not deal someone who just left into the next round', () => {
+    for (const who of ['spotlight', 'waiting']) {
+      const s = new Deep(3, 'new', 2);
+      s.turn(); s.turn();
+      const gone = who === 'spotlight' ? s.speaker : s.others[0]!;
+      s.do(gone, { type: 'leave' });
+      if (who === 'waiting') s.turn();
+      expect(s.seen().round).toBe(2);
+      expect(s.state.deep!.order).toHaveLength(2);
+      expect(s.state.deep!.order).not.toContain(gone);
+    }
+  });
   it('moves the spotlight on when the speaker leaves', () => {
     const s = new Deep(3);
     const first = s.speaker;

@@ -5,6 +5,7 @@ import type { Intent, RoomError } from '../protocol';
 import { byId, enter, seated, shuffle, type Context, type Durations, type Player, type RoomState } from '../state';
 import type { DeepView, RoomView } from '../view';
 import { GROUPS, type Group } from './catalogue';
+import { canKeep, keep } from '../night';
 import { draw } from './draw';
 import type { GameModule } from './module';
 
@@ -142,6 +143,7 @@ function intent(s: RoomState, me: Player, i: Intent, ctx: Context): RoomError | 
     case 'deep.done':
       if (!TALKING.includes(s.phase)) return 'wrongPhase';
       if (!mine) return 'notYours';
+      if (i.keep) keep(s, me.id, cleanText(i.keep));
       endTurn(s, d, ctx);
       return;
     case 'deep.vote':
@@ -197,6 +199,7 @@ function view(s: RoomState, me: string): Partial<RoomView> {
   };
   if (d.question && (mine || s.phase !== 'deepAsk')) out.question = d.question.text;
   if (mine && s.phase === 'deepAsk') out.card = d.card;
+  if (mine && canKeep(s)) out.canKeep = true;
   if (s.phase === 'deepGuess') {
     out.guessed = seats.filter((id) => d.guesses[id] !== undefined);
     if (d.guesses[me] !== undefined) out.yourGuess = d.guesses[me];

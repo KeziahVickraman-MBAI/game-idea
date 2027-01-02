@@ -23,6 +23,11 @@ export const GROUPS = [
 export type Group = (typeof GROUPS)[number];
 export type GroupId = Group['id'];
 
+export const MOODS = [{ id: 'loud', name: 'Loud' }, { id: 'clever', name: 'Clever' }, { id: 'deep', name: 'Deep' }, { id: 'surprise', name: 'Surprise us' }] as const;
+export type Mood = (typeof MOODS)[number]['id'];
+export const NIGHT_LENGTHS = [15, 30, 45] as const;
+export type NightLength = (typeof NIGHT_LENGTHS)[number];
+
 export interface GameInfo {
   id: GameId;
   name: string;

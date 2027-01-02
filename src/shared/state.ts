@@ -2,6 +2,7 @@ import type { GameId, GroupId } from './games/catalogue';
 import type { CharadesOptions, CharadesState } from './games/charades';
 import type { CrackState } from './games/crackit';
 import type { DeepState } from './games/deep';
+import type { Bonus, Night, Note } from './night';
 import type { Mode, Prompt, Content } from './prompts';
 import type { Answers, Guesses, RoundSummary } from './scoring';
 
@@ -12,7 +13,9 @@ export type SameishPhase = 'modeCard' | 'answering' | 'guessing' | 'reveal' | 's
 export type CharadesPhase = 'ready' | 'countdown' | 'acting' | 'turnOver';
 export type CrackPhase = 'puzzleCard' | 'cracking' | 'cracked';
 export type DeepPhase = 'deepAsk' | 'deepGuess' | 'deepTalk' | 'deepShow' | 'deepVote' | 'deepLevel';
-export type Phase = 'lobby' | 'final' | SameishPhase | CharadesPhase | CrackPhase | DeepPhase;
+/** Between games: what's next, a question about earlier, and the end of the night. */
+export type NightPhase = 'bridge' | 'bonus' | 'bonusReveal' | 'recap';
+export type Phase = 'lobby' | 'final' | NightPhase | SameishPhase | CharadesPhase | CrackPhase | DeepPhase;
 
 export const DURATIONS = {
   modeCard: 3000,
@@ -42,6 +45,8 @@ export const DURATIONS = {
   /** When a phone has been away this long, others get copies of its clues. */
   copyClues: 15_000,
   deepLevel: 4000,
+  bonus: 30_000,
+  bonusReveal: 12_000,
   /** A forgotten room that holds something private someone typed goes much sooner than `expire`. */
   expirePrivate: 2 * 3_600_000,
   /** Starting again within this long of the final screen is "straight away". */
@@ -104,6 +109,13 @@ export interface RoomState {
   game?: GameId;
   /** What the host chose, by game. */
   options?: { charades?: CharadesOptions; group?: GroupId; /** Of Deep. */ rounds?: 1 | 2 | 3 };
+  /** Set while this room is for a whole night. */
+  night?: Night;
+  bonus?: Bonus;
+  /** Words people chose to keep for a later question. */
+  notes?: Note[];
+  /** Sameish. Which rounds this game has, if not the usual seven. */
+  modes?: Mode[];
   /** Sameish. Its rounds so far. */
   rounds: Round[];
   charades?: CharadesState;
