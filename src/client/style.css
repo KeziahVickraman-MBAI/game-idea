@@ -83,7 +83,7 @@ h1:focus { outline: none; }
 /* ---------- Join, lobby, messages ---------- */
 .message, .join { justify-content: center; gap: 18px; }
 .message { text-align: center; }
-.big-code { font: 400 clamp(2.5rem, 13.5vw, 5rem)/0.9 var(--display); white-space: nowrap; }
+.big-code { font: 400 clamp(2.5rem, 13.5vw, 5rem)/0.9 var(--display); white-space: nowrap; padding-bottom: 0.14em; }
 .join .big-code { font-size: clamp(3.5rem, 22vw, 6rem); }
 .join form, .answer form { display: grid; gap: 12px; }
 label { font-weight: 800; }

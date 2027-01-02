@@ -66,3 +66,4 @@ Made unattended. Newest at the bottom. Each one is cheap to reverse unless marke
 | 60 | Rate limits count in Redis, next to the IP address, for one minute. The privacy page says so. | Separate servers have to share the count. |
 | 61 | Database changes run as part of the Vercel build, which stops with instructions if no database is connected. | One less step to forget. |
 | 62 | Connect the live Redis and Turso to Vercel's Production environment only. Builds of other branches then stop at the database step. | A test build sharing them would write to real rooms and the real daily. |
+| 63 | The host can start with 1 or 2 players, at the owner's request. Bluff rounds become Hide or Match until three are playing. These games count as `small_games_started` only. | BUILD.md asks for 3 to 8. Nobody can guess with fewer than three, and solo tries would hide whether real groups play again. |

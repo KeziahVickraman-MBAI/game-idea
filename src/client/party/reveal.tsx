@@ -140,7 +140,7 @@ function MatchReveal({ view, net, result, progress }: Screen & { result: MatchSu
   });
   const order = pile.map((m) => m.playerId);
   const big = result.groups.at(-1)?.members.length ?? 0;
-  const verdict = big === r.participants.length ? 'One brain between you' : big === 1 && result.groups.length > 1 ? 'Nobody agreed on anything' : '';
+  const verdict = r.participants.length === 1 ? '' : big === r.participants.length ? 'One brain between you' : big === 1 && result.groups.length > 1 ? 'Nobody agreed on anything' : '';
   const tap = (id: string) => {
     if (!merging) return;
     play('tap');

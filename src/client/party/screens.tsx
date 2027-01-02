@@ -105,8 +105,10 @@ export function Lobby({ view, net }: Screen) {
       <footer class="actions">
         {host ? (
           <>
-            {here < MIN && <p class="waiting">{MIN - here} more to start</p>}
-            <button type="button" class="button" disabled={here < MIN} onClick={() => net.send({ type: 'start' })}>Start the game</button>
+            {here < MIN && <p class="waiting">{MIN - here} more for the full game. Bluff needs three.</p>}
+            {here < MIN
+              ? <button type="button" class="button second" onClick={() => net.send({ type: 'start', anyway: true })}>Start anyway</button>
+              : <button type="button" class="button" onClick={() => net.send({ type: 'start' })}>Start the game</button>}
           </>
         ) : <p class="waiting">{here < MIN ? `${MIN - here} more to start` : `Waiting for ${nameOf(view, view.hostId ?? '')} to start`}</p>}
       </footer>
@@ -203,8 +205,8 @@ export function Final({ view, net }: Screen) {
         <p class="note" role="status">{note}</p>
         {isHost(view) ? (
           <>
-            <button type="button" class="button" disabled={here < MIN} onClick={() => net.send({ type: 'start' })}>Play again</button>
-            {here < MIN && <p class="waiting">{MIN - here} more needed to play again</p>}
+            <button type="button" class="button" onClick={() => net.send(here < MIN ? { type: 'start', anyway: true } : { type: 'start' })}>Play again</button>
+            {here < MIN && <p class="waiting">{MIN - here} more for the full game. Bluff needs three.</p>}
           </>
         ) : <p class="waiting">{nameOf(view, view.hostId ?? '')} can start another game</p>}
       </footer>
@@ -233,7 +235,7 @@ export function Paused({ view, net }: Screen) {
     <div class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="paused-title" aria-describedby="paused-why" ref={overlay}>
       <div class="overlay-card" ref={card} tabIndex={-1}>
         <h2 id="paused-title">Paused</h2>
-        <p id="paused-why">{MIN - here} more {MIN - here === 1 ? 'player' : 'players'} needed. The game carries on as soon as someone is back.</p>
+        <p id="paused-why">{view.needs - here} more {view.needs - here === 1 ? 'player' : 'players'} needed. The game carries on as soon as someone is back.</p>
         <p class="how">Anyone can join with code <strong>{view.code}</strong></p>
         {isHost(view) && <button type="button" class="button second" onClick={() => net.send({ type: 'end' })}>End the game here</button>}
         <button type="button" class="link plain" onClick={() => net.send({ type: 'leave' })}>Leave the room</button>

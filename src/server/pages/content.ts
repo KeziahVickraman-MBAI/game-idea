@@ -8,7 +8,7 @@ const UPDATED = '2 January 2027';
 export const howToPlay = (canonical: string, ads: Ads | null): Html => sitePage(
   { ads, title: `How to play | ${BRAND}`, canonical, className: 'prose-page', description: `The rules of ${BRAND}, with worked examples of Match, Hide and Bluff rounds and exactly how the points are counted.` },
   html`<h1>How to play</h1>
-<p class="lede">You need 3 to 8 people, a phone each, and about ten minutes.</p>
+<p class="lede">You need 3 to 8 people, a phone each, and about ten minutes. With one or two you can still start, and the Bluff rounds are swapped for the other two kinds.</p>
 <section><h2>Getting started</h2><ol><li>One person taps <strong>Start a room</strong> and shares the link, the QR code or the four-letter code.</li><li>Everyone opens it and picks a nickname. There’s nothing to install and no account.</li><li>The host starts the game. Seven rounds follow: Match, Hide, Match, Bluff, Match, Hide, Bluff. The last one is worth double.</li></ol></section>
 <section class="rule match"><img src="/art/match.svg" alt="" width="96" height="96"><h2>Match: say what they’ll say</h2>
 <p>Everyone answers the same prompt. You score for each other player who gave your answer, up to 100 if the whole group agrees.</p>

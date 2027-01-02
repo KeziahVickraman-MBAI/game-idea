@@ -1,5 +1,5 @@
 import type { Mode } from './prompts';
-import { isDone, ROUND_MODES, type Phase, type RoomState } from './room';
+import { isDone, needed, ROUND_MODES, type Phase, type RoomState } from './room';
 import { awards, guessTargets, rank, type Award, type Ranked, type RoundSummary } from './scoring';
 
 export interface PlayerView {
@@ -36,6 +36,8 @@ export interface RoomView {
   startedAt: number;
   endsAt: number | null;
   paused: boolean;
+  /** Players this game needs to keep going. */
+  needs: number;
   you: string;
   hostId: string | null;
   players: PlayerView[];
@@ -54,6 +56,7 @@ export function viewFor(s: RoomState, playerId: string, now: number): RoomView {
     startedAt: s.paused ? now - s.paused.elapsed : s.startedAt,
     endsAt: s.endsAt,
     paused: s.paused !== null,
+    needs: needed(s),
     you: playerId,
     hostId: s.hostId,
     players: s.players.map((p) => ({

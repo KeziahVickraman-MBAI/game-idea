@@ -54,6 +54,52 @@ describe('lobby', () => {
   });
 });
 
+describe('starting anyway with fewer than 3', () => {
+  it.each([1, 2])('plays 7 rounds with %i, with no Bluff, and keeps them out of the main counts', (n) => {
+    const s = new Sim(n);
+    expect(s.do('p0', { type: 'start' })).toBe('needPlayers');
+    expect(s.do('p0', { type: 'start', anyway: true })).toBeUndefined();
+    for (let r = 0; r < 7; r++) {
+      s.playToReveal();
+      expect(s.phase).toBe('reveal');
+      s.next();
+      s.wait(5000);
+    }
+    expect(s.state.rounds.map((r) => r.mode)).toEqual(['match', 'hide', 'match', 'hide', 'match', 'hide', 'match']);
+    expect(s.phase).toBe('final');
+    expect(s.view('p0').final!.ranking).toHaveLength(n);
+    s.do('p0', { type: 'start', anyway: true });
+    expect(s.metrics).toEqual(['small_games_started', 'small_games_started']);
+  });
+  it('is still only for the host', () => {
+    expect(new Sim(2).do('p1', { type: 'start', anyway: true })).toBe('notHost');
+  });
+  it('pauses when one of two drops, and not before', () => {
+    const s = new Sim(2);
+    s.do('p0', { type: 'start', anyway: true });
+    expect(s.state.paused).toBeNull();
+    s.drop('p1');
+    expect(s.state.paused).not.toBeNull();
+    expect(s.view('p0').needs).toBe(2);
+    s.connect('p1');
+    expect(s.state.paused).toBeNull();
+  });
+  it('brings Bluff back once three are playing', () => {
+    const s = new Sim(2);
+    s.do('p0', { type: 'start', anyway: true });
+    s.join('p2');
+    s.toRound(3);
+    expect(s.round.mode).toBe('bluff');
+  });
+  it('changes nothing with three or more: the next game needs 3 again', () => {
+    const s = new Sim(3);
+    s.do('p0', { type: 'start', anyway: true });
+    expect(s.metrics).toEqual(['games_started']);
+    s.drop('p2');
+    expect(s.state.paused).not.toBeNull();
+  });
+});
+
 describe('a full game', () => {
   it.each([3, 4, 5, 6, 7, 8])('runs the 7 rounds in order with %i players and doubles the last', (n) => {
     const s = new Sim(n);

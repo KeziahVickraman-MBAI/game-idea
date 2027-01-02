@@ -9,6 +9,8 @@ import {
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 8;
 export const ROUND_MODES: readonly Mode[] = ['match', 'hide', 'match', 'bluff', 'match', 'hide', 'bluff'];
+/** What a game started with fewer than 3 plays instead, while there are too few to guess who wrote what. */
+const SMALL_MODES: readonly Mode[] = ['match', 'hide', 'match', 'hide', 'match', 'hide', 'match'];
 
 export type Phase = 'lobby' | 'modeCard' | 'answering' | 'guessing' | 'reveal' | 'scores' | 'final';
 
@@ -69,6 +71,8 @@ export interface RoomState {
   endsAt: number | null;
   paused: { elapsed: number; remaining: number } | null;
   hostId: string | null;
+  /** How many players this game needs to keep going. Missing in rooms saved before small games existed. */
+  needs?: number;
   players: Player[];
   rounds: Round[];
   usedPrompts: string[];
@@ -105,6 +109,8 @@ export function createRoom(code: string, now: number): RoomState {
   };
 }
 
+export const needed = (s: RoomState): number => s.needs ?? MIN_PLAYERS;
+const isSmall = (s: RoomState): boolean => needed(s) < MIN_PLAYERS;
 const inGame = (s: RoomState): boolean => s.phase !== 'lobby' && s.phase !== 'final';
 const online = (s: RoomState): Player[] => s.players.filter((p) => p.connected && !p.left);
 const byId = (s: RoomState, id: string): Player | undefined => s.players.find((p) => p.id === id);
@@ -196,10 +202,12 @@ function intent(s: RoomState, id: string, i: Intent, ctx: Context, metrics: stri
     case 'start':
       if (!host) return 'notHost';
       if (inGame(s)) return 'wrongPhase';
-      if (online(s).length < MIN_PLAYERS) return 'needPlayers';
-      metrics.push('games_started');
-      if (s.phase === 'final') metrics.push('games_replayed');
-      if (!s.counted.replayed && s.completedAt !== null && ctx.now - s.completedAt <= ctx.durations.again && sameGroup(s)) {
+      if (online(s).length < MIN_PLAYERS && !i.anyway) return 'needPlayers';
+      s.needs = Math.min(MIN_PLAYERS, online(s).length);
+      // Small games are mostly someone trying it out, so they stay out of the numbers that judge it.
+      metrics.push(isSmall(s) ? 'small_games_started' : 'games_started');
+      if (s.phase === 'final' && !isSmall(s)) metrics.push('games_replayed');
+      if (!isSmall(s) && !s.counted.replayed && s.completedAt !== null && ctx.now - s.completedAt <= ctx.durations.again && sameGroup(s)) {
         s.counted.replayed = true;
         metrics.push('groups_replayed');
       }
@@ -301,7 +309,7 @@ function settle(s: RoomState, ctx: Context, metrics: string[]): boolean {
   }
   if (!inGame(s)) return false;
 
-  const enough = online(s).length >= MIN_PLAYERS;
+  const enough = online(s).length >= needed(s);
   if (!enough && !s.paused) {
     s.paused = { elapsed: now - s.startedAt, remaining: (s.endsAt ?? now) - now };
     s.endsAt = null;
@@ -364,6 +372,7 @@ function advance(s: RoomState, ctx: Context, metrics: string[]) {
       if (s.rounds.length < ROUND_MODES.length) beginRound(s, ctx);
       else {
         enter(s, 'final', null, ctx);
+        if (isSmall(s)) break;
         metrics.push('games_finished');
         s.completedAt = ctx.now;
         if (!s.counted.finished) metrics.push('rooms_finished');
@@ -390,8 +399,8 @@ function score(r: Round): RoundSummary {
 /** Deals in everyone here, plus anyone who dropped moments ago: a refresh should not cost a round. */
 function beginRound(s: RoomState, ctx: Context) {
   const index = s.rounds.length;
-  const mode = ROUND_MODES[index]!;
   const participants = shuffle(s.players.filter((p) => !p.left && (p.connected || ctx.now - p.disconnectedAt < ctx.durations.blink)).map((p) => p.id), ctx.rng);
+  const mode = (isSmall(s) && participants.length < MIN_BLUFF ? SMALL_MODES : ROUND_MODES)[index]!;
   const prompt = choosePrompt(s, mode, participants.length, ctx);
   s.usedPrompts.push(prompt.id);
   s.rounds.push({
