@@ -41,6 +41,7 @@ export function reduce(old: RoomState, event: RoomEvent, ctx: Context): Reduced 
   // One event can trigger several steps, such as a resume that also ends the phase.
   let steps = 0;
   while (steps < 20 && settle(s, ctx, metrics)) steps++;
+  if (s.phase === 'final' && old.phase !== 'final') moduleOf(s).close?.(s);
   return { state: s, changed: event.type !== 'tick' || steps > 0, metrics };
 }
 
@@ -124,7 +125,7 @@ function intent(s: RoomState, id: string, i: Intent, ctx: Context, metrics: stri
         s.game = i.game;
         if (s.phase === 'final') toLobby(s, ctx);
       }
-      s.options = { charades: { ...CHARADES_DEFAULTS, ...s.options?.charades, ...defined({ style: i.style, teams: i.teams, pack: i.pack }) } };
+      s.options = { ...s.options, ...defined({ group: i.group, rounds: i.rounds }), charades: { ...CHARADES_DEFAULTS, ...s.options?.charades, ...defined({ style: i.style, teams: i.teams, pack: i.pack }) } };
       return;
 
     case 'start': {
@@ -183,6 +184,7 @@ function toLobby(s: RoomState, ctx: Context) {
   s.rounds = [];
   delete s.charades;
   delete s.crack;
+  delete s.deep;
   enter(s, 'lobby', null, ctx);
 }
 
@@ -244,5 +246,6 @@ export function nextWake(s: RoomState, d: Durations, now: number): number {
 }
 
 /** When the room is deleted, unless someone does something first. */
-export const endOfLife = (s: RoomState, d: Durations): number => s.lastActivity + (s.players.length || s.rounds.length ? d.expire : d.unused);
+export const endOfLife = (s: RoomState, d: Durations): number =>
+  s.lastActivity + (moduleOf(s).holdsText?.(s) ? Math.min(d.expirePrivate, d.expire) : s.players.length || s.rounds.length ? d.expire : d.unused);
 export const expired = (s: RoomState, now: number, d: Durations): boolean => now >= endOfLife(s, d);

@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { GAME_IDS, GAMES, PACKS, type GameId, type Pack } from '../../shared/games/catalogue';
+import { GAME_IDS, GAMES, GROUPS, PACKS, type GameId, type GroupId, type Pack } from '../../shared/games/catalogue';
 import type { RoomView } from '../../shared/view';
 import { copyText } from '../lib/copy';
 import { play } from '../lib/fx';
@@ -33,6 +33,15 @@ export function Choice<T extends string>({ legend, name, options, value, onPick 
 
 const STYLES = [{ id: 'act', name: 'Act it' }, { id: 'headsup', name: 'Heads up' }] as const;
 const SIDES = [{ id: 'together', name: 'All together' }, { id: 'teams', name: 'Two teams' }] as const;
+const ROUNDS = [{ id: '1', name: 'One' }, { id: '2', name: 'Two' }, { id: '3', name: 'Three' }] as const;
+const DEPTH: Record<GroupId, string> = {
+  new: 'Light questions only.',
+  friends: 'Starts light. Can get personal, if everyone says yes. Others guess before you answer.',
+  close: 'Starts light. Can go all the way, one level at a time, if everyone says yes. Others guess before you answer.',
+  couple: 'Starts light. Can go all the way, one level at a time, if you both say yes. Guess each other’s answers first.',
+  family: 'Light questions only.',
+  coworkers: 'Light questions only.',
+};
 const ABOUT = {
   act: 'The actor sees the word and acts it out. Everyone else shouts guesses.',
   headsup: 'Hold your phone to your forehead. Everyone else gives you clues, without saying the word.',
@@ -40,6 +49,16 @@ const ABOUT = {
 
 /** What the host can choose about one game before it starts. */
 export function Options({ view, net, game }: Screen & { game: GameId }) {
+  if (game === 'deep') {
+    const { group, rounds } = view.options;
+    return (
+      <>
+        <Choice legend="Who’s here?" name="group" options={GROUPS} value={group} onPick={(g) => net.send({ type: 'set', group: g })} />
+        <p class="choice-about">{group ? DEPTH[group] : 'Until you say, questions stay light.'}</p>
+        <Choice legend="Turns each" name="rounds" options={ROUNDS} value={`${rounds}`} onPick={(r) => net.send({ type: 'set', rounds: Number(r) as 1 | 2 | 3 })} />
+      </>
+    );
+  }
   if (game !== 'charades') return null;
   const { charades } = view.options;
   const packs: { id: Pack | 'all'; name: string }[] = [{ id: 'all', name: 'A mix' }, ...PACKS.filter((p) => view.packs.includes(p.id))];

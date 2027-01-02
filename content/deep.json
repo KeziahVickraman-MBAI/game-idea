@@ -1,0 +1,17 @@
+[
+  {"id": "d101", "level": 1, "text": "What's something small that made your week better?"},
+  {"id": "d102", "level": 1, "text": "What could you talk about for an hour with no preparation?"},
+  {"id": "d103", "level": 1, "text": "What's a place you'd go back to tomorrow?"},
+  {"id": "d104", "level": 1, "text": "What were you obsessed with at age ten?"},
+  {"id": "d105", "level": 1, "text": "What's an opinion you hold far too strongly?"},
+  {"id": "d201", "level": 2, "text": "What's something people often get wrong about you?"},
+  {"id": "d202", "level": 2, "text": "When did you last change your mind about something that mattered?"},
+  {"id": "d203", "level": 2, "text": "Whose approval do you still want?"},
+  {"id": "d204", "level": 2, "text": "What are you quietly proud of?"},
+  {"id": "d205", "level": 2, "text": "What do you wish you'd started earlier?"},
+  {"id": "d301", "level": 3, "text": "What's something you find hard to ask for?"},
+  {"id": "d302", "level": 3, "text": "What have you forgiven that you never mentioned?"},
+  {"id": "d303", "level": 3, "text": "What do you hope we'd say about you when you're not here?"},
+  {"id": "d304", "level": 3, "text": "What part of your life feels unfinished?"},
+  {"id": "d305", "level": 3, "text": "What's something you've wanted to tell someone in this room?"}
+]

@@ -1,6 +1,7 @@
-import type { GameId } from './games/catalogue';
+import type { GameId, GroupId } from './games/catalogue';
 import type { CharadesOptions, CharadesState } from './games/charades';
 import type { CrackState } from './games/crackit';
+import type { DeepState } from './games/deep';
 import type { Mode, Prompt, Content } from './prompts';
 import type { Answers, Guesses, RoundSummary } from './scoring';
 
@@ -10,7 +11,8 @@ export type SameishPhase = 'modeCard' | 'answering' | 'guessing' | 'reveal' | 's
 /** `final` shows one game's results. Everything else not listed above belongs to the shell. */
 export type CharadesPhase = 'ready' | 'countdown' | 'acting' | 'turnOver';
 export type CrackPhase = 'puzzleCard' | 'cracking' | 'cracked';
-export type Phase = 'lobby' | 'final' | SameishPhase | CharadesPhase | CrackPhase;
+export type DeepPhase = 'deepAsk' | 'deepGuess' | 'deepTalk' | 'deepShow' | 'deepVote' | 'deepLevel';
+export type Phase = 'lobby' | 'final' | SameishPhase | CharadesPhase | CrackPhase | DeepPhase;
 
 export const DURATIONS = {
   modeCard: 3000,
@@ -39,6 +41,9 @@ export const DURATIONS = {
   puzzleMore: 60_000,
   /** When a phone has been away this long, others get copies of its clues. */
   copyClues: 15_000,
+  deepLevel: 4000,
+  /** A forgotten room that holds something private someone typed goes much sooner than `expire`. */
+  expirePrivate: 2 * 3_600_000,
   /** Starting again within this long of the final screen is "straight away". */
   again: 10 * 60_000,
 };
@@ -98,11 +103,12 @@ export interface RoomState {
   /** The game that is on, or was last on. Rooms saved before there were others were all Sameish. */
   game?: GameId;
   /** What the host chose, by game. */
-  options?: { charades?: CharadesOptions };
+  options?: { charades?: CharadesOptions; group?: GroupId; /** Of Deep. */ rounds?: 1 | 2 | 3 };
   /** Sameish. Its rounds so far. */
   rounds: Round[];
   charades?: CharadesState;
   crack?: CrackState;
+  deep?: DeepState;
 }
 
 export interface Context {

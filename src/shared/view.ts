@@ -1,10 +1,11 @@
 import type { Mode } from './prompts';
 import { CHARADES_DEFAULTS, type CharadesOptions } from './games/charades';
 import type { CrackResult } from './games/crackit';
+import { DEEP_ROUNDS } from './games/deep';
 import { moduleOf } from './games/index';
 import { needed } from './room';
 import type { Award, Ranked, RoundSummary } from './scoring';
-import { PACKS, type GameId, type Pack } from './games/catalogue';
+import { PACKS, type GameId, type GroupId, type Pack } from './games/catalogue';
 import { CONTENT } from './prompts';
 import { gameOf, type Phase, type RoomState } from './state';
 
@@ -78,11 +79,34 @@ export interface CrackView {
   answer?: number[];
 }
 
+export interface DeepView {
+  round: number;
+  rounds: number;
+  level: 1 | 2 | 3;
+  /** Who has the question. Empty between rounds. */
+  spotlight: string;
+  next: string | null;
+  /** There are guesses for the speaker to show. */
+  guessing: boolean;
+  /** The level went back to 1 because someone new is here. */
+  fresh?: true;
+  /** The spotlight's alone until they choose to answer. */
+  question?: string;
+  card?: number;
+  guessed?: string[];
+  yourGuess?: string;
+  guesses?: { by: string; text: string }[];
+  /** Who has voted, never how. */
+  voted?: string[];
+  yourVote?: boolean;
+  moved?: boolean;
+}
+
 export interface RoomView {
   code: string;
   game: GameId;
   step: number;
-  options: { charades: CharadesOptions };
+  options: { charades: CharadesOptions; group: GroupId | null; rounds: 1 | 2 | 3 };
   /** Word packs with enough approved words to be worth choosing. */
   packs: Pack[];
   phase: Phase;
@@ -99,6 +123,7 @@ export interface RoomView {
   round?: RoundView;
   charades?: CharadesView;
   crack?: CrackView;
+  deep?: DeepView;
   final?: { ranking: Ranked[]; awards: Award[] };
 }
 
@@ -113,7 +138,7 @@ export function viewFor(s: RoomState, playerId: string, now: number): RoomView {
     code: s.code,
     game: gameOf(s),
     step: s.step ?? 0,
-    options: { charades: s.options?.charades ?? CHARADES_DEFAULTS },
+    options: { charades: s.options?.charades ?? CHARADES_DEFAULTS, group: s.options?.group ?? null, rounds: s.options?.rounds ?? DEEP_ROUNDS },
     packs: PACKS_READY,
     phase: s.phase,
     now,

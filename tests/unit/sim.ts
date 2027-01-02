@@ -1,6 +1,6 @@
 import { CONTENT, type Content } from '../../src/shared/prompts';
 import type { Intent } from '../../src/shared/protocol';
-import { createRoom, DURATIONS, nextWake, reduce, type RoomEvent, type RoomState } from '../../src/shared/room';
+import { createRoom, DURATIONS, expired, nextWake, reduce, type RoomEvent, type RoomState } from '../../src/shared/room';
 import { viewFor, type RoomView } from '../../src/shared/view';
 
 /** Drives the room reducer with a fake clock, firing every deadline exactly as the alarm would. */
@@ -46,6 +46,7 @@ export class Sim {
     }
     this.now = end;
   }
+  expired(at = this.now) { return expired(this.state, at, DURATIONS); }
   view(id: string): RoomView { return viewFor(this.state, id, this.now); }
   get phase() { return this.state.phase; }
   get round() { return this.state.rounds.at(-1)!; }

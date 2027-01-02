@@ -11,6 +11,7 @@ import { Answer, Guess, ModeCard } from './play';
 import { Reveal } from './reveal';
 import { Acting, CharadesFinal, Countdown, Ready, TurnOver } from './charades';
 import { Cracked, CrackFinal, Cracking, PuzzleCard } from './crackit';
+import { Ask, DeepFinal, DeepGuess, LevelCard, ShowGuesses, Talk, Vote } from './deep';
 import { Final, Join, Lobby, Paused, Scores } from './screens';
 import { useAwake } from './shell';
 import { guestHistory, useRoom } from './socket';
@@ -22,6 +23,7 @@ const SCREENS: Record<GameId, Screens> = {
   sameish: { modeCard: ModeCard, answering: Answer, guessing: Guess, reveal: Reveal, scores: Scores, final: Final },
   charades: { ready: Ready, countdown: Countdown, acting: Acting, turnOver: TurnOver, final: CharadesFinal },
   crackit: { puzzleCard: PuzzleCard, cracking: Cracking, cracked: Cracked, final: CrackFinal },
+  deep: { deepAsk: Ask, deepGuess: DeepGuess, deepTalk: Talk, deepShow: ShowGuesses, deepVote: Vote, deepLevel: LevelCard, final: DeepFinal },
 };
 
 function Message({ title, body, retry }: { title: string; body: string; retry?: () => void }) {

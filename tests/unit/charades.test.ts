@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PACKS } from '../../src/shared/games/catalogue';
-import { BANK } from '../../src/shared/prompts';
+import { CONTENT } from '../../src/shared/prompts';
 import { Sim } from './sim';
 
 const SECRET = 'zqword';
@@ -9,7 +9,7 @@ const words = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `t${i}`,
 class Act extends Sim {
   constructor(players: number, options: object = {}, pool = 200) {
     super(players);
-    this.bank = { ...BANK, charades: words(pool) };
+    this.bank = { ...CONTENT, charades: words(pool) };
     expect(this.do('p0', { type: 'set', game: 'charades', ...options })).toBeUndefined();
     expect(this.do('p0', { type: 'start' })).toBeUndefined();
   }

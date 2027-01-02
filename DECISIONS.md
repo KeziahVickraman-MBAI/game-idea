@@ -83,3 +83,10 @@ Made unattended. Newest at the bottom. Each one is cheap to reverse unless marke
 | 77 | A phone away for 15 seconds has its clues copied to the others. It keeps its own. | A dead phone never "leaves", and by design the puzzle can't be solved without it. |
 | 78 | Things are moved by dragging, by tapping twice, or with arrow keys. Moves are sent once, on drop. | Works for everyone, and keeps Redis use low. |
 | 79 | Someone who taps Leave has left, even if their phone hangs up before the server reads it. | Found while testing Crack It. They used to linger as "away". |
+| 80 | Guessing first is on for friends, close friends and couples. Family is off. | The spec says "friends and closer" and keeps family at level 1. |
+| 81 | If nobody says who is here, Deep plays as if they had just met: level 1, no guessing. | The safest reading. |
+| 82 | Deep guesses are deleted when each turn ends, not when the game does. | Sooner is better, and nothing needs them later. |
+| 83 | An away phone counts as "not yet" in the level vote after 10 seconds. The result only shows once everyone is counted. | Deciding on the first "no" would show whose tap it was. |
+| 84 | If someone new joins above level 1, the group goes back to level 1. The screen says that someone new is here. | They never agreed to go deeper. |
+| 85 | With two players, a "yes" that leads to "Staying here" tells that person how the other voted. Accepted. | It can't be hidden with two people. |
+| 86 | A forgotten room that holds private words typed in Deep is deleted 2 hours after the last tap, not 24. | If everyone just walks away, nothing else would delete them. |

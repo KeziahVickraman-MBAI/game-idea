@@ -1,5 +1,5 @@
 /** What phones and pages may know about every game. No words, questions or prompts belong here. */
-export type GameId = 'sameish' | 'charades' | 'crackit';
+export type GameId = 'sameish' | 'charades' | 'crackit' | 'deep';
 
 export const PACKS = [
   { id: 'actions', name: 'Everyday actions' },
@@ -10,6 +10,18 @@ export const PACKS = [
   { id: 'impossible', name: 'Impossible things' },
 ] as const;
 export type Pack = (typeof PACKS)[number]['id'];
+
+/** Who is in the room. `cap` is the deepest level of question, and `guess` is whether others guess first. */
+export const GROUPS = [
+  { id: 'new', name: 'New people', cap: 1, guess: false },
+  { id: 'friends', name: 'Friends', cap: 2, guess: true },
+  { id: 'close', name: 'Close friends', cap: 3, guess: true },
+  { id: 'couple', name: 'Couple', cap: 3, guess: true },
+  { id: 'family', name: 'Family', cap: 1, guess: false },
+  { id: 'coworkers', name: 'Coworkers', cap: 1, guess: false },
+] as const;
+export type Group = (typeof GROUPS)[number];
+export type GroupId = Group['id'];
 
 export interface GameInfo {
   id: GameId;
@@ -37,6 +49,11 @@ export const GAMES: Record<GameId, GameInfo> = {
     id: 'crackit', name: 'Crack It', min: 2, max: 8,
     line: 'Everyone has different clues. Talk.',
     how: 'Put the shapes in the right order, together. Your clues are only on your phone, so read them out. Three puzzles, and each one is harder.',
+  },
+  deep: {
+    id: 'deep', name: 'Deep', min: 2, max: 8,
+    line: 'One question, one person, no rush',
+    how: 'One person gets a question and answers out loud. They can swap it or pass, and that’s always fine. No timer and no points.',
   },
 };
 export const GAME_IDS = Object.keys(GAMES) as GameId[];

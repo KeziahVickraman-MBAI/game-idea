@@ -34,6 +34,7 @@ export function MuteButton() {
 /** How far through the game we are, for the dots. */
 function progressOf(v: RoomView): { what: string; index: number; total: number } | null {
   if (v.round) return { what: 'Round', index: v.round.index, total: v.round.total };
+  if (v.deep) return { what: 'Round', index: v.deep.round - 1, total: v.deep.rounds };
   if (v.crack && v.phase !== 'final') return { what: 'Puzzle', index: v.crack.level, total: v.crack.total };
   if (v.charades && v.phase !== 'final') return { what: 'Turn', index: v.charades.turn - 1, total: v.charades.total };
   return null;

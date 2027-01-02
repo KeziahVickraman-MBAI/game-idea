@@ -1,5 +1,6 @@
 import bluff from '../../content/bluff.json';
 import charades from '../../content/charades.json';
+import deep from '../../content/deep.json';
 import hide from '../../content/hide.json';
 import match from '../../content/match.json';
 import type { Pack } from './games/catalogue';
@@ -19,8 +20,9 @@ export interface Prompt {
 export interface Word { id: string; pack: Pack; text: string }
 
 export type PromptBank = Record<Mode, Prompt[]>;
+export interface Question { id: string; level: 1 | 2 | 3; text: string }
 /** Everything games draw from. */
-export type Content = PromptBank & { charades: Word[] };
+export type Content = PromptBank & { charades: Word[]; deep: Question[] };
 
 /** Approved prompts only. Drafts live in content/review and are never imported. */
 export const BANK: PromptBank = {
@@ -29,4 +31,4 @@ export const BANK: PromptBank = {
   bluff: bluff as Prompt[],
 };
 
-export const CONTENT: Content = { ...BANK, charades: charades as Word[] };
+export const CONTENT: Content = { ...BANK, charades: charades as Word[], deep: deep as Question[] };

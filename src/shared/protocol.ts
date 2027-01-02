@@ -1,8 +1,9 @@
 import * as v from 'valibot';
 import { MAX_ANSWER, textLength } from './clean';
-import { GAME_IDS, PACKS, type GameId } from './games/catalogue';
+import { GAME_IDS, GROUPS, PACKS, type GameId } from './games/catalogue';
 import { charadesIntents } from './games/charades';
 import { crackIntents } from './games/crackit';
+import { deepIntents } from './games/deep';
 
 const round = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(6));
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(24));
@@ -27,6 +28,8 @@ const intents = [
     game: v.optional(v.picklist(GAME_IDS)),
     style: v.optional(v.picklist(['act', 'headsup'])),
     teams: v.optional(v.boolean()),
+    group: v.optional(v.picklist(GROUPS.map((g) => g.id))),
+    rounds: v.optional(v.picklist([1, 2, 3])),
     pack: v.optional(v.picklist(['all', ...PACKS.map((p) => p.id)])),
   }),
   /** Back to picking a game. */
@@ -35,6 +38,7 @@ const intents = [
   v.strictObject({ type: v.literal('stop') }),
   ...charadesIntents,
   ...crackIntents,
+  ...deepIntents,
   v.strictObject({ type: v.literal('kick'), playerId: id }),
   v.strictObject({ type: v.literal('leave') }),
   v.strictObject({ type: v.literal('end') }),

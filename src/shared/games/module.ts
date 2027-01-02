@@ -34,4 +34,8 @@ export interface GameModule {
   /** Everything one person may see of this game. Nothing else about it is ever sent. */
   view(s: RoomState, me: string): Partial<RoomView>;
   score(s: RoomState, id: string): number;
+  /** Deletes what must not outlive the game. */
+  close?(s: RoomState): void;
+  /** Whether it holds private words someone typed, which an abandoned room must not keep for long. */
+  holdsText?(s: RoomState): boolean;
 }
