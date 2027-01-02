@@ -187,7 +187,13 @@ export function remember(s: RoomState): void {
     if (old < 0) n.highlights.push(Object.assign(fresh, { rank: h.rank }));
     else if (h.rank > ((n.highlights[old] as { rank?: number }).rank ?? 0)) n.highlights[old] = Object.assign(fresh, { rank: h.rank });
   }
-  for (const f of moduleOf(s).facts?.(s) ?? []) n.facts.push({ ...f, from: n.at });
+  for (const f of moduleOf(s).facts?.(s) ?? []) {
+    // The same question from an earlier game, with another answer, would have two right ones now.
+    const same = n.facts.filter((x) => x.text === f.text);
+    n.facts = n.facts.filter((x) => x.text !== f.text);
+    // It stays, with no answer, so a third game cannot bring it back. Questions without one are never asked.
+    n.facts.push({ ...f, answer: same.every((x) => x.answer === f.answer) ? f.answer : '', from: n.at });
+  }
 }
 
 /** One between games. After the last, one more, since there are no games left to put it between. */

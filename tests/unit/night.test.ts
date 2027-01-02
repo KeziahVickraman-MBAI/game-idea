@@ -288,6 +288,25 @@ describe('the end of a full night', () => {
     expect(s.phase).not.toBe('bonusReveal');
     expect(s.view('p0').bonus?.question).not.toBe(question);
   });
+  it('never asks something with two right answers, when two people had the same word', () => {
+    const s = new Night(4);
+    s.bank = { ...CONTENT, charades: [1, 2].map((n) => ({ id: `t${n}`, pack: 'actions', text: `zq ${n}` })) };
+    s.lineup('charades', 'crackit', 'deep');
+    s.begin();
+    s.do('p0', { type: 'start' });
+    for (let t = 0; t < 4; t++) {
+      const { performer } = s.view('p0').charades!;
+      s.do(performer, { type: 'charades.begin', step: s.step });
+      s.wait(3000);
+      for (let w = 0; w < 2; w++) s.do(performer, { type: 'charades.mark', step: s.step, card: w, got: true });
+      if (s.phase === 'acting') s.wait(46_000);
+      s.do('p0', { type: 'charades.next', step: s.step });
+    }
+    expect(s.phase).toBe('final');
+    expect(s.state.night!.facts).toEqual([]);
+    // Four people tied. Naming three of them would leave one out.
+    expect(s.state.night!.highlights[0]).toMatchObject({ text: '2 words in one turn', who: [] });
+  });
   it('names only the games that were played', () => {
     const s = new Night(3);
     s.lineup('charades', 'crackit', 'deep');

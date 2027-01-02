@@ -152,7 +152,7 @@ export function BonusAsk({ view, net }: Screen) {
     <main class="bonus">
       <p class="round-label">Bonus question</p>
       <Title className="question">{b.question}</Title>
-      <div class="bonus-options" role="group" aria-label="Pick someone">
+      <div class={`bonus-options${b.options.length > 6 ? ' many' : ''}`} role="group" aria-label="Pick someone">
         {b.options.map((id) => (
           <button key={id} type="button" class={`bonus-face${b.yourPick === id ? ' chosen' : ''}`} aria-pressed={b.yourPick === id} onClick={() => { play('tap'); net.send({ type: 'bonus.pick', step: view.step, player: id }); }}>
             <Avatar seat={find(view, id)?.seat ?? 0} size={52} /><b>{id === view.you ? 'You' : nameOf(view, id)}</b>
