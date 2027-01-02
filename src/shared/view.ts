@@ -1,6 +1,8 @@
 import type { Mode } from './prompts';
-import { isDone, needed, ROUND_MODES, type Phase, type RoomState } from './room';
-import { awards, guessTargets, rank, type Award, type Ranked, type RoundSummary } from './scoring';
+import { moduleOf } from './games/index';
+import { needed } from './room';
+import type { Award, Ranked, RoundSummary } from './scoring';
+import type { Phase, RoomState } from './state';
 
 export interface PlayerView {
   id: string;
@@ -48,9 +50,8 @@ export interface RoomView {
 
 /** Everything one player may know. Nothing else about a room is ever sent. */
 export function viewFor(s: RoomState, playerId: string, now: number): RoomView {
-  const scored = s.phase === 'reveal' ? s.rounds.slice(0, -1) : s.rounds;
-  const score = (id: string) => scored.reduce((sum, r) => sum + (r.result?.points[id] ?? 0), 0);
-  const view: RoomView = {
+  const game = moduleOf(s);
+  return {
     code: s.code,
     phase: s.phase,
     now,
@@ -61,43 +62,8 @@ export function viewFor(s: RoomState, playerId: string, now: number): RoomView {
     you: playerId,
     hostId: s.hostId,
     players: s.players.map((p) => ({
-      id: p.id, name: p.name, seat: p.seat, connected: p.connected, left: p.left, score: score(p.id), ...(p.bot ? { bot: true as const } : {}),
+      id: p.id, name: p.name, seat: p.seat, connected: p.connected, left: p.left, score: game.score(s, p.id), ...(p.bot ? { bot: true as const } : {}),
     })),
+    ...(s.phase === 'lobby' ? {} : game.view(s, playerId)),
   };
-
-  const r = s.rounds.at(-1);
-  if (s.phase === 'final') {
-    const played = new Set(s.rounds.filter((x) => x.result).flatMap((x) => x.participants));
-    const ids = s.players.map((p) => p.id).filter((id) => played.has(id));
-    view.final = {
-      ranking: rank(Object.fromEntries(ids.map((id) => [id, score(id)]))),
-      awards: awards(s.rounds.flatMap((x) => (x.result ? [x.result] : []))),
-    };
-  } else if (r && s.phase !== 'lobby') {
-    const input = s.phase === 'answering' || s.phase === 'guessing';
-    const seats = s.players.map((p) => p.id).filter((id) => r.participants.includes(id));
-    const active = s.phase === 'guessing' ? seats.filter((id) => r.circle.includes(id)) : seats;
-    view.round = {
-      index: s.rounds.length - 1,
-      total: ROUND_MODES.length,
-      mode: r.mode,
-      double: r.double,
-      participants: seats,
-      active,
-      // Seat order, so neither list hints at who sits where in the Bluff circle.
-      lockedIn: input ? active.filter((id) => isDone(s, r, id)) : [],
-    };
-    if (s.phase !== 'modeCard') view.round.text = r.prompt.text;
-    if (r.answers[playerId] !== undefined) view.round.yourAnswer = r.answers[playerId];
-    if (s.phase === 'guessing') {
-      view.round.guessItems = guessTargets(r.circle, playerId).map((author, slot) => ({
-        slot, text: r.answers[author] ?? '', guess: r.guesses[playerId]?.[slot] ?? null,
-      }));
-    }
-    if (r.result && (s.phase === 'reveal' || s.phase === 'scores')) {
-      view.round.result = r.result;
-      view.round.canUndo = r.merges.length > 0;
-    }
-  }
-  return view;
 }

@@ -1,4 +1,5 @@
 import type { WebSocket } from 'ws';
+import { inGame, isBusy } from '../shared/games/index';
 import { BANK } from '../shared/prompts';
 import { CLOSE, parseMessage, PING, PONG, type RoomError, type ServerMessage } from '../shared/protocol';
 import { createRoom, endOfLife, expired, MAX_PLAYERS, nextWake, reduce, type Durations, type RoomEvent } from '../shared/room';
@@ -337,7 +338,7 @@ class LiveRoom {
   /** The new socket takes the seat before the old one goes, so nobody is seen to leave. */
   private askToSwap(ws: WebSocket, c: Connection, now: number): void {
     const age = now - c.born;
-    const busy = this.rec?.state.phase === 'answering' || this.rec?.state.phase === 'guessing';
+    const busy = this.rec !== null && isBusy(this.rec.state);
     if (c.asked || age < (busy ? this.o.life.hard : this.o.life.easy)) return;
     c.asked = true;
     this.send(ws, { type: 'swap' });
@@ -391,7 +392,7 @@ class LiveRoom {
     const s = this.rec?.state;
     if (!s) return ws.close(CLOSE.gone, 'gone');
     const seated = s.players.filter((p) => !p.left && !p.bot);
-    const playing = s.phase !== 'lobby' && s.phase !== 'final';
+    const playing = inGame(s);
     const full = seated.length >= MAX_PLAYERS && (playing || seated.every((p) => p.connected));
     this.send(ws, { type: 'needJoin', full, playing, players: seated.filter((p) => p.connected).length });
   }

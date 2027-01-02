@@ -1,0 +1,118 @@
+import type { GameId } from './games/catalogue';
+import type { Mode, Prompt, PromptBank } from './prompts';
+import type { Answers, Guesses, RoundSummary } from './scoring';
+
+export const MAX_PLAYERS = 8;
+
+export type SameishPhase = 'modeCard' | 'answering' | 'guessing' | 'reveal' | 'scores';
+/** `final` shows one game's results. Everything else not listed above belongs to the shell. */
+export type Phase = 'lobby' | 'final' | SameishPhase;
+
+export const DURATIONS = {
+  modeCard: 3000,
+  /** A code nobody has used goes back in the pool after this. */
+  unused: 30 * 60_000,
+  answer: 12_000,
+  bluffAnswer: 25_000,
+  guess: 30_000,
+  scores: 5000,
+  /** How long a finished reveal waits for the host. */
+  revealIdle: 20_000,
+  afterMerge: 10_000,
+  /** Answers are taken this long after the clock hits zero. */
+  late: 1000,
+  /** Phones send unsent typing when the clock hits zero. From just before then, wait for all of it. */
+  lastCall: 250,
+  handover: 10_000,
+  /** A player who dropped this recently still holds up an early finish. */
+  blink: 5000,
+  expire: 24 * 3_600_000,
+  /** Starting again within this long of the final screen is "straight away". */
+  again: 10 * 60_000,
+};
+export type Durations = typeof DURATIONS;
+
+export interface Player {
+  id: string;
+  /** Secret. Proves a browser owns this seat. Never leaves the server except to its owner. */
+  token: string;
+  name: string;
+  seat: number;
+  connected: boolean;
+  connectedSince: number;
+  disconnectedAt: number;
+  left: boolean;
+  /** Plays against someone on their own. Never host, never counted as a person. */
+  bot?: true;
+}
+
+/** One round of Sameish. */
+export interface Round {
+  mode: Mode;
+  double: boolean;
+  prompt: Prompt;
+  /** Connected when the round began, in reveal order. This is `n`. */
+  participants: string[];
+  answers: Answers;
+  circle: string[];
+  guesses: Guesses;
+  merges: [string, string][];
+  result: RoundSummary | null;
+}
+
+export interface RoomState {
+  code: string;
+  lastActivity: number;
+  phase: Phase;
+  /** Goes up each time a phase begins, so a late tap can be told from a fresh one. */
+  step?: number;
+  startedAt: number;
+  endsAt: number | null;
+  paused: { elapsed: number; remaining: number | null } | null;
+  hostId: string | null;
+  /** How many players this game needs to keep going. Missing in rooms saved before small games existed. */
+  needs?: number;
+  players: Player[];
+  /** Who opened the room, and whether they stepped out before there were enough people to play. */
+  founderId: string | null;
+  founderAway: boolean;
+  /** What this room has already been counted for, so each happens once. */
+  counted: { opened?: true; finished?: true; replayed?: true };
+  /** When the last game ran its full course. Null if it was cut short. */
+  completedAt: number | null;
+  /** Words, questions and prompts this room has seen, in the order it saw them. */
+  usedPrompts: string[];
+
+  /** The game that is on, or was last on. Rooms saved before there were others were all Sameish. */
+  game?: GameId;
+  /** Sameish. Its rounds so far. */
+  rounds: Round[];
+}
+
+export interface Context {
+  now: number;
+  rng: () => number;
+  durations: Durations;
+  bank: PromptBank;
+}
+
+export const gameOf = (s: RoomState): GameId => s.game ?? 'sameish';
+/** The people here. Bots never count. */
+export const online = (s: RoomState): Player[] => s.players.filter((p) => p.connected && !p.left && !p.bot);
+export const byId = (s: RoomState, id: string): Player | undefined => s.players.find((p) => p.id === id);
+
+export function enter(s: RoomState, phase: Phase, length: number | null, ctx: Context): void {
+  s.phase = phase;
+  s.step = (s.step ?? 0) + 1;
+  s.startedAt = ctx.now;
+  s.endsAt = length === null ? null : ctx.now + length;
+}
+
+export function shuffle<T>(list: readonly T[], rng: () => number): T[] {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}

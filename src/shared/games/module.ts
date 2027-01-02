@@ -1,0 +1,31 @@
+import type { Intent, RoomError } from '../protocol';
+import type { Context, Durations, Phase, Player, RoomState } from '../state';
+import type { RoomView } from '../view';
+import type { GameId } from './catalogue';
+
+/** A game. The shell owns people, the host, pausing and the clock. This owns everything else. */
+export interface GameModule {
+  id: GameId;
+  phases: readonly Phase[];
+  /** Phases where swapping a phone's connection would get in someone's way. */
+  busy: readonly Phase[];
+  /** Whether too few phones online stops the clock. */
+  pauses: boolean;
+  /** Sets up its own part of the room and enters its first phase. */
+  start(s: RoomState, ctx: Context, metrics: string[]): void;
+  /** Checks that this person may do this now, then does it. */
+  intent(s: RoomState, me: Player, i: Intent, ctx: Context): RoomError | undefined;
+  /** When this phase ends by itself. */
+  cutoff(s: RoomState, d: Durations): number | null;
+  /** Whether everyone this phase waits for is done. */
+  early(s: RoomState, ctx: Context): boolean;
+  /** Moves on from a phase that is over. */
+  advance(s: RoomState, ctx: Context, metrics: string[]): void;
+  /** Other times it has to act. Each must lead to a change, or the clock would spin. */
+  wake(s: RoomState, d: Durations, now: number): number[];
+  /** Whether someone has played, and so stays on the board after leaving. */
+  played(s: RoomState, id: string): boolean;
+  /** Everything one person may see of this game. Nothing else about it is ever sent. */
+  view(s: RoomState, me: string): Partial<RoomView>;
+  score(s: RoomState, id: string): number;
+}
